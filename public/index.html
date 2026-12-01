@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>try{var t=(JSON.parse(localStorage.getItem('hk-classroom-view-v1')||'{}')||{}).theme;if(['cobalt','forest','violet','charcoal','dark'].indexOf(t)>-1)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style id="cw"></style>
 <style>
 /* VOICE work: an operations tool for a training center's classrooms
@@ -16,8 +17,12 @@
    TYPE IBM Plex Sans KR 700 for the title, 400-600 for everything else
    LAYOUT cobalt strip (title, live figures, tabs) then the board fills the rest; phone: same order, board scrolls sideways */
 :root{color-scheme:light;--onl:#0d7c74;--today:#e02424;--guide:#e8b000;--guidebg:#fff3bf;--bg:#fff;--ink:#111318;--mut:#5a6072;--line:#e2e6ef;--line2:#c3c9d7;--zone:#eef2ff;--hol:#fff0ee;--cob:#1240e0;--cobi:#1240e0;--red:#d0281c;--sat:#1f56d6;--amb:#a86500;--draft:#fff5de;--ok:#08784f}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--onl:#5fd0c6;--today:#ff5a4f;--guide:#ffd43b;--guidebg:#3d3200;--bg:#0a0d18;--ink:#e7eaf4;--mut:#9aa3b9;--line:#222943;--line2:#3a4363;--zone:#121a33;--hol:#2a1317;--cob:#1d3fc4;--cobi:#93a9ff;--red:#ff7b70;--sat:#93a9ff;--amb:#f0b454;--draft:#271f0e;--ok:#5ed3a2}}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--onl:#5fd0c6;--today:#ff5a4f;--guide:#ffd43b;--guidebg:#3d3200;--bg:#0a0d18;--ink:#e7eaf4;--mut:#9aa3b9;--line:#222943;--line2:#3a4363;--zone:#121a33;--hol:#2a1317;--cob:#1d3fc4;--cobi:#93a9ff;--red:#ff7b70;--sat:#93a9ff;--amb:#f0b454;--draft:#271f0e;--ok:#5ed3a2}}
 :root[data-theme=dark]{color-scheme:dark;--onl:#5fd0c6;--today:#ff5a4f;--guide:#ffd43b;--guidebg:#3d3200;--bg:#0a0d18;--ink:#e7eaf4;--mut:#9aa3b9;--line:#222943;--line2:#3a4363;--zone:#121a33;--hol:#2a1317;--cob:#1d3fc4;--cobi:#93a9ff;--red:#ff7b70;--sat:#93a9ff;--amb:#f0b454;--draft:#271f0e;--ok:#5ed3a2}
+/* 색상 테마: 머리띠·주요 버튼(--cob)과 주말·강조 배경(--zone)만 바꿉니다. 다크는 위 규칙을 씁니다 */
+:root[data-theme=forest]{--cob:#0b6b4c;--cobi:#0b6b4c;--zone:#e7f4ed}
+:root[data-theme=violet]{--cob:#5b2fc4;--cobi:#5b2fc4;--zone:#f0ecfc}
+:root[data-theme=charcoal]{--cob:#2b3038;--cobi:#2b3038;--zone:#eef0f3}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -50,6 +55,10 @@ h1{margin:0;font-size:clamp(24px,3vw,34px);line-height:1.05;letter-spacing:-.02e
 .tabs a.on{background:var(--bg);color:var(--ink);opacity:1;font-weight:600}
 .sync{border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.1);color:#fff;border-radius:99px;padding:4px 12px;font-size:13px;cursor:pointer;white-space:nowrap;min-height:32px;align-self:center}
 .sync.s-saving{background:rgba(255,255,255,.22)}
+.hr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.thl{display:inline-flex;align-items:center;gap:6px;font-size:13px;opacity:.92}
+.thm{min-height:32px;padding:2px 8px;font-size:14px;border-radius:99px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
+.thm option{color:#111318;background:#fff}
 .sync.s-error,.sync.s-offline{background:#fff;color:var(--red);border-color:#fff;font-weight:600}
 .boot{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 88%,transparent)}
 .boot[hidden]{display:none}
@@ -165,6 +174,25 @@ h3{font-size:18px;margin:0 0 8px}
 .tb td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .tb tbody tr:hover{background:var(--zone)}
 .tb small{display:block;color:var(--mut);font-size:13px}
+.tb th .sh{all:unset;display:inline-flex;align-items:center;gap:6px;cursor:pointer;border-radius:5px;padding:2px 4px;margin:-2px -4px;white-space:nowrap}
+.tb th .sh:hover{color:var(--ink);background:var(--zone)}
+.tb th .sh:focus-visible{outline:2px solid var(--cobi);outline-offset:1px}
+.tb th[aria-sort]{color:var(--ink)}
+.sh .ar{display:inline-grid;gap:2px}
+.sh .ar::before,.sh .ar::after{content:"";width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent}
+.sh .ar::before{border-bottom:5px solid var(--line2)}
+.sh .ar::after{border-top:5px solid var(--line2)}
+.sh.up .ar::before{border-bottom-color:var(--cob)}
+.sh.dn .ar::after{border-top-color:var(--cob)}
+.tb td.hd{width:36px;padding-inline:2px 0}
+.hdl{display:grid;place-items:center;width:30px;height:34px;border:0;border-radius:6px;background:none;color:var(--mut);cursor:grab;touch-action:none}
+.hdl:hover{background:var(--zone);color:var(--ink)}
+.hdl i{display:block;width:9px;height:15px;background:radial-gradient(circle,currentColor 1.4px,transparent 1.7px) 0 0/4.5px 5px}
+.tb tr.drg{background:var(--zone);outline:2px solid var(--cob);outline-offset:-2px;position:relative;z-index:1}
+.tb tr.drg .hdl{cursor:grabbing}
+body.dragging{user-select:none;cursor:grabbing}
+.btn[aria-pressed=true]{background:var(--zone);border-color:var(--cob);color:var(--ink);font-weight:600}
+.msort{display:none}
 .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .nw{white-space:nowrap;font-variant-numeric:tabular-nums}
 .act{white-space:nowrap;text-align:right}
@@ -300,6 +328,8 @@ table.tb{font-size:14px}
 .stack td::before{content:attr(data-l);color:var(--mut);font-size:13px;text-align:left}
 .stack td.act{justify-content:flex-end}
 .stack td.act::before{content:none}
+.msort{display:block}
+.thl span{display:none}
 }
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -309,7 +339,10 @@ table.tb{font-size:14px}
   <div class="tl">
     <h1>강의장 사용 관리</h1>
     <div class="kp" id="kp"></div>
-    <button type="button" class="sync s-local" id="sync">불러오는 중…</button>
+    <div class="hr">
+      <label class="thl" title="색상 테마 · 이 기기에만 저장됩니다"><span>테마</span><select id="theme" class="thm" aria-label="색상 테마"><option value="cobalt">코발트 (기본)</option><option value="forest">포레스트</option><option value="violet">바이올렛</option><option value="charcoal">차콜</option><option value="dark">다크</option></select></label>
+      <button type="button" class="sync s-local" id="sync">불러오는 중…</button>
+    </div>
   </div>
   <nav class="tabs" aria-label="화면">
     <a href="#board" data-t="board">강의장 현황표</a>
@@ -368,19 +401,21 @@ table.tb{font-size:14px}
   <section class="pane sc" id="p-courses" aria-label="과정 관리">
     <div class="in">
       <h2>과정 정보</h2>
-      <p class="lead">과정명·총시간·1일 훈련시간과 휴강일, 특정일 교육시간을 과정별로 관리합니다. 강의장과 시작일을 정하면 종료일은 자동으로 계산됩니다.</p>
+      <p class="lead">과정명·총시간·1일 훈련시간과 휴강일, 특정일 교육시간을 과정별로 관리합니다. 강의장과 시작일을 정하면 종료일은 자동으로 계산됩니다. 항목 이름 옆 화살표로 정렬하고, 왼쪽 손잡이를 끌어 순서를 직접 바꿀 수 있습니다. 정렬·순서와 색상 테마는 이 기기에만 저장됩니다.</p>
       <div class="row">
         <input id="cq" type="search" placeholder="과정명·약칭·회차 검색" aria-label="과정 검색" style="flex:1 1 220px;max-width:340px">
         <select id="cf" aria-label="상태 필터">
           <option value="all">전체</option><option value="run">운영 중</option><option value="real">강의장 배정</option><option value="temp">임시 편성</option><option value="none">미배정</option><option value="online">비대면</option><option value="mix">대면·비대면 병행</option>
         </select>
+        <button class="btn sm" id="cMan" aria-pressed="false" title="손잡이를 끌어 정한 순서로 봅니다">직접 정한 순서</button>
+        <select id="csel" class="msort" aria-label="정렬"></select>
         <span class="muted" id="ccount"></span>
         <span class="sp"></span>
         <button class="btn pri" id="cNew">+ 새 과정</button>
       </div>
       <div class="scroll">
         <table class="tb stack">
-          <thead><tr><th>과정명</th><th>회차</th><th>방식</th><th class="num">총시간</th><th class="num">1일</th><th>강의장</th><th>시작일</th><th>종료일</th><th class="num">훈련일</th><th>예외</th><th>상태</th><th></th></tr></thead>
+          <thead id="cth"></thead>
           <tbody id="ctb"></tbody>
         </table>
       </div>
@@ -471,6 +506,9 @@ table.tb{font-size:14px}
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const KEY='hk-classroom-board-v1',DAY=864e5,WK='일월화수목금토';
+// 기기별(브라우저별) 화면 설정: 색상 테마, 과정 목록 정렬과 직접 정한 순서
+const THEMES={cobalt:'코발트',forest:'포레스트',violet:'바이올렛',charcoal:'차콜',dark:'다크'};
+const SORTS={name:'과정명',total:'총시간',daily:'1일',room:'강의장',start:'시작일',end:'종료일',status:'상태'};
 const pad=n=>String(n).padStart(2,'0');
 const toN=s=>Math.round(Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/DAY);
 const toS=n=>new Date(n*DAY).toISOString().slice(0,10);
@@ -519,7 +557,7 @@ function fresh(withSample){
     temps:[{id:'T1',name:'임시 A'},{id:'T2',name:'임시 B'}],
     courses:withSample?SAMPLE.map(a=>({id:uid(),name:a[0],short:a[1],cohort:a[2],total:a[3],daily:a[4],color:COLORS[a[5]],room:a[6],start:a[7],offs:a[8],ovs:a[9].map(o=>({mode:'face',...o})),memo:'',ex:true,mode:a[10]||'face'})):[],
     holidays:HSEED.map(h=>({...h})),
-    view:{from:todayS.slice(0,7),months:0,temp:true,hideWe:false,cum:false,unused:false,colW:{}}};
+    view:{from:todayS.slice(0,7),months:0,temp:true,hideWe:false,cum:false,unused:false,colW:{},theme:'',csort:{k:'start',d:1},corder:[]}};
 }
 function roomsOf(o){
   const list=Array.isArray(o.rooms)?o.rooms.filter(r=>r&&/^R[0-9A-Za-z_-]{1,39}$/.test(r.id)):null;
@@ -537,12 +575,15 @@ function norm(o){
       ovs:(c.ovs||[]).filter(x=>x&&isDate(x.d)).map(x=>({d:x.d,h:x.h===null||x.h===''||x.h===undefined?null:Math.max(0,+x.h||0),m:String(x.m||''),mode:x.mode==='online'?'online':'face'})),
       memo:String(c.memo||''),ex:!!c.ex,mode:c.mode==='online'?'online':'face'})),
     holidays:(o.holidays||[]).filter(h=>h&&isDate(h.d)).map(h=>({d:h.d,n:String(h.n||'휴일')})),
-    view:Object.assign({from:todayS.slice(0,7),months:0,temp:true,hideWe:false,cum:false,unused:false,colW:{}},o.view||{})};
+    view:Object.assign({from:todayS.slice(0,7),months:0,temp:true,hideWe:false,cum:false,unused:false,colW:{},theme:'',csort:{k:'start',d:1},corder:[]},o.view||{})};
   const ids=new Set([...s.rooms.map(r=>r.id),...s.temps.map(t=>t.id)]);
   s.courses.forEach(c=>{if(c.mode==='online'||(c.room&&!ids.has(c.room)))c.room=''});
   if(!/^\d{4}-\d{2}$/.test(s.view.from))s.view.from=todayS.slice(0,7);
   s.view.colW=Object.fromEntries(Object.entries(s.view.colW&&typeof s.view.colW==='object'?s.view.colW:{}).filter(([k,v])=>/^(s[012]|[RT][0-9A-Za-z_-]{1,39}|ON\d{1,3})$/.test(k)&&+v>=16&&+v<=800).map(([k,v])=>[k,Math.round(+v)]));
   s.view.unused=!!s.view.unused;
+  s.view.theme=THEMES[s.view.theme]?s.view.theme:'';
+  {const cs=s.view.csort;s.view.csort=cs&&(SORTS[cs.k]||cs.k==='manual')?{k:cs.k,d:cs.d===-1?-1:1}:{k:'start',d:1}}
+  s.view.corder=Array.isArray(s.view.corder)?[...new Set(s.view.corder.filter(x=>typeof x==='string'&&x.length<80))].slice(0,3000):[];
   if((+o.v||1)<4){const have=new Set(s.holidays.map(h=>h.d));HSEED.filter(h=>h.d>='2029'&&!have.has(h.d)).forEach(h=>s.holidays.push({...h}))}
   s.view.months=(+o.v||1)<3?0:Math.min(24,Math.max(0,Math.round(+s.view.months)||0));
   return s;
@@ -765,11 +806,38 @@ function toToday(){
 }
 
 /* ---------- courses list ---------- */
+// 과정 목록 정렬: 항목별 오름·내림차순, 또는 손잡이로 직접 정한 순서 (이 기기에만 저장)
+const ST_RANK={'운영 중':0,'예정':1,'임시 편성':2,'미배정':3,'입력 확인':4,'종료':5};
+const roomRank=c=>{if(c.mode==='online')return 9000;if(!c.room)return 9500;const i=S.rooms.findIndex(r=>r.id===c.room);if(i>=0)return i;const t=S.temps.findIndex(r=>r.id===c.room);return t>=0?5000+t:9500};
+const byName=(a,b)=>a.name.localeCompare(b.name,'ko',{numeric:true})||(parseInt(a.cohort)||0)-(parseInt(b.cohort)||0);
+function sortKey(c,k){const r=SCH.get(c.id);switch(k){case'name':return c.name;case'total':return c.total;case'daily':return c.daily;case'room':return roomRank(c);case'start':return r?r.start:null;case'end':return r?r.end:null;case'status':return ST_RANK[status(c)[0]]??9}}
+function orderCourses(list){
+  const {k,d}=S.view.csort,tie=(a,b)=>byStart(a,b)||byName(a,b);
+  if(k==='manual'){const pos=new Map(S.view.corder.map((id,i)=>[id,i])),at=new Map(S.courses.map((c,i)=>[c.id,i]));return list.slice().sort((a,b)=>(pos.get(a.id)??1e6+at.get(a.id))-(pos.get(b.id)??1e6+at.get(b.id)))}
+  return list.slice().sort((a,b)=>{const x=sortKey(a,k),y=sortKey(b,k);if((x==null)!==(y==null))return x==null?1:-1;
+    const v=x==null?0:k==='name'?byName(a,b):x-y;return d*v||tie(a,b)});
+}
+const sortLabel=()=>{const{k,d}=S.view.csort;return k==='manual'?'직접 정한 순서':`${SORTS[k]} ${d>0?'오름차순':'내림차순'}`};
+function setSort(k,d){S.view.csort=k==='manual'?{k,d:1}:{k,d};if(k==='manual'&&!S.view.corder.length)S.view.corder=orderCourses(S.courses).map(c=>c.id);save();renderCourses()}
+// 보이는 행의 새 순서를 전체 순서에 끼워 넣습니다(검색·필터로 숨은 과정의 자리는 그대로)
+function applyManual(shown){
+  const base=orderCourses(S.courses).map(c=>c.id),set=new Set(shown),slots=[];base.forEach((id,i)=>{if(set.has(id))slots.push(i)});
+  const out=base.slice();slots.forEach((p,n)=>out[p]=shown[n]);
+  const was=S.view.csort.k!=='manual';S.view.corder=out;S.view.csort={k:'manual',d:1};save();renderCourses();
+  if(was)toast('직접 정한 순서로 바꿨습니다. 항목 이름 옆 화살표를 누르면 다시 정렬됩니다.');
+}
+let cdrag=null;
 function renderCourses(){
-  const q=$('#cq').value.trim().toLowerCase(),f=$('#cf').value;
-  const rows=S.courses.map(c=>({c,r:SCH.get(c.id),s:status(c)})).filter(({c,s})=>(!q||(c.name+' '+c.short+' '+c.cohort+' '+c.memo).toLowerCase().includes(q))&&(f==='all'||(f==='run'&&s[0]==='운영 중')||(f==='real'&&c.mode!=='online'&&c.room&&!isT(c.room))||(f==='temp'&&c.mode!=='online'&&isT(c.room))||(f==='none'&&c.mode!=='online'&&!c.room)||(f==='online'&&c.mode==='online')||(f==='mix'&&kindOf(c)[0]==='병행'))).sort((x,y)=>byStart(x.c,y.c));
-  $('#ctb').innerHTML=rows.length?rows.map(({c,r,s})=>`<tr data-c="${c.id}"><td><div><b><span class="cd" style="--c:${c.color}"></span>${esc(c.name)}</b>${c.ex?'<span class="exm">예시</span>':''}<small>${esc(c.short)}</small></div></td><td>${esc(c.cohort)}</td><td><span class="pill ${kindOf(c)[1]}">${kindOf(c)[0]}</span></td><td class="num">${fh(c.total)}</td><td class="num">${fh(c.daily)}</td><td>${esc(placeOf(c))}</td><td class="nw">${r?dot(toS(r.start)):'—'}</td><td class="nw">${r?dot(toS(r.end)):'—'}</td><td class="num">${r?r.days.length+'일':'—'}</td><td class="nw">휴강 ${c.offs.length} · 특정일 ${c.ovs.length}</td><td><span class="pill ${s[1]}">${s[0]}</span></td><td class="act"><button class="btn sm" data-ed>편집</button><button class="btn sm" data-dup>복제</button><button class="btn sm dng" data-del>삭제</button></td></tr>`).join(''):`<tr><td colspan="12" class="emp">${S.courses.length?'조건에 맞는 과정이 없습니다.':'등록된 과정이 없습니다. ‘새 과정’으로 시작하세요.'}</td></tr>`;
-  $('#ccount').textContent=`${rows.length}개 / 전체 ${S.courses.length}개`;
+  if(cdrag){cdrag.dirty=true;return}
+  const q=$('#cq').value.trim().toLowerCase(),f=$('#cf').value,cs=S.view.csort;
+  const rows=orderCourses(S.courses).map(c=>({c,r:SCH.get(c.id),s:status(c)})).filter(({c,s})=>(!q||(c.name+' '+c.short+' '+c.cohort+' '+c.memo).toLowerCase().includes(q))&&(f==='all'||(f==='run'&&s[0]==='운영 중')||(f==='real'&&c.mode!=='online'&&c.room&&!isT(c.room))||(f==='temp'&&c.mode!=='online'&&isT(c.room))||(f==='none'&&c.mode!=='online'&&!c.room)||(f==='online'&&c.mode==='online')||(f==='mix'&&kindOf(c)[0]==='병행')));
+  const th=(k,t,cl='')=>{const on=cs.k===k,dir=on?(cs.d>0?'up':'dn'):'';return `<th${cl?` class="${cl}"`:''}${on?` aria-sort="${cs.d>0?'ascending':'descending'}"`:''}><button type="button" class="sh ${dir}" data-sk="${k}" title="${t} ${on&&cs.d>0?'내림차순':'오름차순'}으로 정렬">${t}<span class="ar" aria-hidden="true"></span></button></th>`};
+  $('#cth').innerHTML=`<tr><th aria-label="순서"></th>${th('name','과정명')}<th>회차</th><th>방식</th>${th('total','총시간','num')}${th('daily','1일','num')}${th('room','강의장')}${th('start','시작일')}${th('end','종료일')}<th class="num">훈련일</th><th>예외</th>${th('status','상태')}<th></th></tr>`;
+  $('#ctb').innerHTML=rows.length?rows.map(({c,r,s})=>`<tr data-c="${c.id}"><td class="hd"><button type="button" class="hdl" aria-label="순서 옮기기: ${esc(c.name)} (위·아래 화살표 키)" title="끌어서 순서 바꾸기"><i></i></button></td><td><div><b><span class="cd" style="--c:${c.color}"></span>${esc(c.name)}</b>${c.ex?'<span class="exm">예시</span>':''}<small>${esc(c.short)}</small></div></td><td>${esc(c.cohort)}</td><td><span class="pill ${kindOf(c)[1]}">${kindOf(c)[0]}</span></td><td class="num">${fh(c.total)}</td><td class="num">${fh(c.daily)}</td><td>${esc(placeOf(c))}</td><td class="nw">${r?dot(toS(r.start)):'—'}</td><td class="nw">${r?dot(toS(r.end)):'—'}</td><td class="num">${r?r.days.length+'일':'—'}</td><td class="nw">휴강 ${c.offs.length} · 특정일 ${c.ovs.length}</td><td><span class="pill ${s[1]}">${s[0]}</span></td><td class="act"><button class="btn sm" data-ed>편집</button><button class="btn sm" data-dup>복제</button><button class="btn sm dng" data-del>삭제</button></td></tr>`).join(''):`<tr><td colspan="13" class="emp">${S.courses.length?'조건에 맞는 과정이 없습니다.':'등록된 과정이 없습니다. ‘새 과정’으로 시작하세요.'}</td></tr>`;
+  $('#ccount').textContent=`${rows.length}개 / 전체 ${S.courses.length}개 · ${sortLabel()}`;
+  $('#cMan').setAttribute('aria-pressed',String(cs.k==='manual'));
+  $('#csel').innerHTML='<option value="manual">직접 정한 순서</option>'+Object.entries(SORTS).map(([k,t])=>`<option value="${k}:1">${t} ▲</option><option value="${k}:-1">${t} ▼</option>`).join('');
+  $('#csel').value=cs.k==='manual'?'manual':cs.k+':'+cs.d;
 }
 
 /* ---------- draft / compare ---------- */
@@ -1219,6 +1287,27 @@ $('#grid').onclick=e=>{
   const th=e.target.closest('th[data-h]');if(th)location.hash=isT(th.dataset.h)?'#draft':isOn(th.dataset.h)?'#courses':'#rooms';
 };
 $('#cq').oninput=$('#cf').onchange=renderCourses;
+$('#cth').onclick=e=>{const b=e.target.closest('[data-sk]');if(!b)return;const k=b.dataset.sk,cs=S.view.csort;setSort(k,cs.k===k?-cs.d:1)};
+$('#cMan').onclick=()=>{if(S.view.csort.k==='manual')return toast('지금 직접 정한 순서로 보고 있습니다. 왼쪽 손잡이를 끌어 바꾸세요.');setSort('manual')};
+$('#csel').onchange=e=>{const[k,d]=e.target.value.split(':');setSort(k,+d||1)};
+const shownIds=()=>[...$('#ctb').rows].map(r=>r.dataset.c).filter(Boolean);
+$('#ctb').addEventListener('keydown',e=>{const h=e.target.closest('.hdl');if(!h||!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
+  const ids=shownIds(),id=h.closest('tr').dataset.c,i=ids.indexOf(id),j=i+(e.key==='ArrowUp'?-1:1);if(j<0||j>=ids.length)return;
+  ids.splice(i,1);ids.splice(j,0,id);applyManual(ids);$(`#ctb tr[data-c="${id}"] .hdl`)?.focus()});
+$('#ctb').addEventListener('pointerdown',e=>{const h=e.target.closest('.hdl');if(!h||e.button>0)return;e.preventDefault();
+  const tr=h.closest('tr');try{h.setPointerCapture(e.pointerId)}catch(x){}
+  cdrag={tr,before:shownIds().join(),y:e.clientY,vy:0,dirty:false};tr.classList.add('drg');document.body.classList.add('dragging');
+  const pane=$('#p-courses'),tick=()=>{if(!cdrag)return;if(cdrag.vy){pane.scrollTop+=cdrag.vy;place(cdrag.y)}requestAnimationFrame(tick)};requestAnimationFrame(tick)});
+function place(y){const tb=$('#ctb');for(const r of tb.rows){if(r===cdrag.tr||!r.dataset.c)continue;const b=r.getBoundingClientRect();if(y<b.top+b.height/2){if(r.previousElementSibling!==cdrag.tr)tb.insertBefore(cdrag.tr,r);return}}if(tb.lastElementChild!==cdrag.tr)tb.appendChild(cdrag.tr)}
+$('#ctb').addEventListener('pointermove',e=>{if(!cdrag)return;cdrag.y=e.clientY;place(e.clientY);const pr=$('#p-courses').getBoundingClientRect();cdrag.vy=e.clientY<pr.top+48?-10:e.clientY>pr.bottom-48?10:0});
+function endDrag(){if(!cdrag)return;const d=cdrag;cdrag=null;d.tr.classList.remove('drg');document.body.classList.remove('dragging');const ids=shownIds();if(ids.join()!==d.before)applyManual(ids);else if(d.dirty)renderCourses()}
+$('#ctb').addEventListener('pointerup',endDrag);$('#ctb').addEventListener('pointercancel',endDrag);
+// 색상 테마 (이 기기에만 저장)
+const osDark=matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(){const t=S.view.theme||(osDark.matches?'dark':'cobalt');document.documentElement.dataset.theme=t;$('#theme').value=t}
+osDark.addEventListener?.('change',()=>{if(!S.view.theme)applyTheme()});
+$('#theme').onchange=e=>{S.view.theme=THEMES[e.target.value]?e.target.value:'';save();applyTheme();toast(`${THEMES[e.target.value]} 테마로 바꿨습니다 · 이 기기에만 저장됩니다`)};
+applyTheme();
 $('#ctb').onclick=e=>{const b=e.target.closest('button'),tr=e.target.closest('tr[data-c]');if(!tr)return;const id=tr.dataset.c,c=S.courses.find(x=>x.id===id);
   if(!b||b.hasAttribute('data-ed'))return openEditor(id);if(b.hasAttribute('data-dup'))return openEditor(null,null,dupOf(c));if(b.hasAttribute('data-del'))delCourse(id)};
 $('#p-draft').onclick=e=>{
