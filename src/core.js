@@ -1,0 +1,208 @@
+// 강의장 사용 관리 API 핵심 로직
+// DB 드라이버와 무관하게 쓰도록, 쿼리를 {text, params} 객체로 만들고
+// run(queries) 가 하나의 트랜잭션으로 실행해 각 쿼리의 행 배열을 돌려준다고 가정합니다.
+
+const LIMIT = { rooms: 300, courses: 5000, holidays: 3000, days: 500 };
+
+class ApiError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+const isId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(v);
+const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+const text = (v, max) => String(v ?? '').slice(0, max);
+const numOrNull = (v) => (v === '' || v === null || v === undefined || !Number.isFinite(+v) ? null : +v);
+const list = (v, max, what) => {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) throw new ApiError(400, `${what} 형식이 올바르지 않습니다`);
+  if (v.length > max) throw new ApiError(413, `${what}이(가) 너무 많습니다 (최대 ${max}개)`);
+  return v;
+};
+const bad = (what) => { throw new ApiError(400, `${what} 값이 올바르지 않습니다`); };
+// 같은 키가 여러 번 오면 마지막 것만 남깁니다 (ON CONFLICT 오류 방지)
+const lastByKey = (items, key) => [...new Map(items.map((x) => [x[key], x])).values()];
+
+const STATE_QUERIES = [
+  { text: 'SELECT revision::int AS revision FROM app_meta WHERE id = 1' },
+  { text: 'SELECT id, kind, name, capacity::float8 AS cap, area::float8 AS area, room_no AS ho FROM rooms ORDER BY kind, sort_order, id' },
+  { text: "SELECT id, name, short_name AS short, cohort, total_hours::float8 AS total, daily_hours::float8 AS daily, color, coalesce(room_id, '') AS room, coalesce(start_date::text, '') AS start, memo, is_sample AS ex, delivery AS mode FROM courses ORDER BY created_at, id" },
+  { text: 'SELECT course_id AS c, day::text AS d, memo AS m FROM course_off_days ORDER BY day' },
+  { text: 'SELECT course_id AS c, day::text AS d, hours::float8 AS h, memo AS m, delivery AS mode FROM course_hour_overrides ORDER BY day' },
+  { text: 'SELECT day::text AS d, name AS n FROM holidays ORDER BY day' },
+];
+
+export function shapeState([meta, rooms, courses, offs, ovs, holidays]) {
+  const byId = new Map(courses.map((c) => [c.id, { ...c, offs: [], ovs: [] }]));
+  for (const o of offs) byId.get(o.c)?.offs.push({ d: o.d, m: o.m });
+  for (const o of ovs) byId.get(o.c)?.ovs.push({ d: o.d, h: o.h, m: o.m, mode: o.mode });
+  return {
+    revision: meta[0]?.revision ?? 0,
+    rooms: rooms.filter((r) => r.kind === 'room').map((r) => ({ id: r.id, name: r.name, cap: r.cap ?? '', area: r.area ?? '', ho: r.ho })),
+    temps: rooms.filter((r) => r.kind === 'temp').map((r) => ({ id: r.id, name: r.name })),
+    courses: [...byId.values()],
+    holidays,
+  };
+}
+
+function cleanRoom(r) {
+  if (!r || !isId(r.id)) bad('강의장 ID');
+  const kind = r.kind === 'temp' ? 'temp' : 'room';
+  const name = text(r.name, 60).trim();
+  if (!name) bad('강의장 이름');
+  const cap = numOrNull(r.cap), area = numOrNull(r.area);
+  if (cap !== null && (cap < 0 || cap > 100000)) bad('정원');
+  if (area !== null && (area < 0 || area > 999999)) bad('면적');
+  return { id: r.id, kind, name, cap: cap === null ? null : Math.round(cap), area, ho: text(r.ho, 30), sort: Math.max(0, Math.min(10000, Math.round(+r.sort || 0))) };
+}
+
+function cleanCourse(c) {
+  if (!c || !isId(c.id)) bad('과정 ID');
+  const name = text(c.name, 120).trim();
+  if (!name) bad('과정명');
+  const total = +c.total, daily = +c.daily;
+  if (!(total > 0 && total <= 100000)) bad('총 훈련시간');
+  if (!(daily > 0 && daily <= 24)) bad('1일 훈련시간');
+  // 교육 방식: face(대면) | online(비대면). 비대면 과정은 강의장을 쓰지 않습니다
+  const mode = c.mode === 'online' ? 'online' : 'face';
+  const room = mode === 'online' || !c.room ? null : (isId(c.room) ? c.room : bad('강의장'));
+  const start = c.start ? (isDate(c.start) ? c.start : bad('시작일')) : null;
+  const color = /^#[0-9a-fA-F]{6}$/.test(c.color || '') ? c.color : '#1240e0';
+  const offs = lastByKey(list(c.offs, LIMIT.days, '휴강일').map((o) => {
+    if (!o || !isDate(o.d)) bad('휴강일');
+    return { d: o.d, m: text(o.m, 100) };
+  }), 'd');
+  // 특정일: 시간이 비어 있으면(null) 1일 훈련시간을 그대로 쓰고, 방식만 바꿀 수 있습니다
+  const ovs = lastByKey(list(c.ovs, LIMIT.days, '특정일 교육시간').map((o) => {
+    if (!o || !isDate(o.d)) bad('특정일 교육시간');
+    const h = o.h === null || o.h === undefined || o.h === '' ? null : +o.h;
+    if (h !== null && !(h >= 0 && h <= 24)) bad('특정일 교육시간');
+    return { d: o.d, h, m: text(o.m, 100), mode: o.mode === 'online' ? 'online' : 'face' };
+  }), 'd');
+  return { id: c.id, name, short: text(c.short, 40), cohort: text(c.cohort, 30), total, daily, color, room, start, memo: text(c.memo, 2000), ex: !!c.ex, mode, offs, ovs };
+}
+
+function cleanHoliday(h) {
+  if (!h || !isDate(h.d)) bad('공휴일 날짜');
+  return { d: h.d, n: text(h.n, 40).trim() || '휴일' };
+}
+
+// 화면에서 보낸 변경 묶음(ops)을 트랜잭션용 쿼리 목록으로 바꿉니다.
+// 순서: 강의장 추가·수정 → 과정 추가·수정(+휴강일·시간) → 과정 삭제 → 강의장 삭제 → 공휴일
+export function buildSyncQueries(ops) {
+  if (!ops || typeof ops !== 'object') throw new ApiError(400, '변경 내용(ops)이 없습니다');
+  const part = (k) => (ops[k] && typeof ops[k] === 'object' ? ops[k] : {});
+  const roomsUp = lastByKey(list(part('rooms').upsert, LIMIT.rooms, '강의장').map(cleanRoom), 'id');
+  const roomsDel = list(part('rooms').delete, LIMIT.rooms, '삭제할 강의장').map((id) => (isId(id) ? id : bad('강의장 ID')));
+  const coursesUp = lastByKey(list(part('courses').upsert, LIMIT.courses, '과정').map(cleanCourse), 'id');
+  const coursesDel = list(part('courses').delete, LIMIT.courses, '삭제할 과정').map((id) => (isId(id) ? id : bad('과정 ID')));
+  const holUp = lastByKey(list(part('holidays').upsert, LIMIT.holidays, '공휴일').map(cleanHoliday), 'd');
+  const holDel = list(part('holidays').delete, LIMIT.holidays, '삭제할 공휴일').map((d) => (isDate(d) ? d : bad('공휴일 날짜')));
+
+  const q = [];
+  if (roomsUp.length) {
+    q.push({
+      text: `INSERT INTO rooms (id, kind, name, capacity, area, room_no, sort_order, updated_at)
+        SELECT u.id, u.kind, u.name, u.cap, u.area, u.ho, u.sort, now()
+        FROM unnest($1::text[], $2::text[], $3::text[], $4::int[], $5::numeric[], $6::text[], $7::int[]) AS u (id, kind, name, cap, area, ho, sort)
+        ON CONFLICT (id) DO UPDATE SET kind = EXCLUDED.kind, name = EXCLUDED.name, capacity = EXCLUDED.capacity,
+          area = EXCLUDED.area, room_no = EXCLUDED.room_no, sort_order = EXCLUDED.sort_order, updated_at = now()`,
+      params: ['id', 'kind', 'name', 'cap', 'area', 'ho', 'sort'].map((k) => roomsUp.map((r) => r[k])),
+    });
+  }
+  if (coursesUp.length) {
+    const ids = coursesUp.map((c) => c.id);
+    q.push({
+      text: `INSERT INTO courses (id, name, short_name, cohort, total_hours, daily_hours, color, room_id, start_date, memo, is_sample, delivery, updated_at)
+        SELECT u.id, u.name, u.short, u.cohort, u.total, u.daily, u.color, r.id, u.start, u.memo, u.ex, u.mode, now()
+        FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::numeric[], $6::numeric[], $7::text[], $8::text[], $9::date[], $10::text[], $11::bool[], $12::text[])
+          AS u (id, name, short, cohort, total, daily, color, room, start, memo, ex, mode)
+        LEFT JOIN rooms r ON r.id = u.room
+        ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, short_name = EXCLUDED.short_name, cohort = EXCLUDED.cohort,
+          total_hours = EXCLUDED.total_hours, daily_hours = EXCLUDED.daily_hours, color = EXCLUDED.color,
+          room_id = EXCLUDED.room_id, start_date = EXCLUDED.start_date, memo = EXCLUDED.memo,
+          is_sample = EXCLUDED.is_sample, delivery = EXCLUDED.delivery, updated_at = now()`,
+      params: ['id', 'name', 'short', 'cohort', 'total', 'daily', 'color', 'room', 'start', 'memo', 'ex', 'mode'].map((k) => coursesUp.map((c) => c[k])),
+    });
+    q.push({ text: 'DELETE FROM course_off_days WHERE course_id = ANY($1::text[])', params: [ids] });
+    q.push({ text: 'DELETE FROM course_hour_overrides WHERE course_id = ANY($1::text[])', params: [ids] });
+    const offs = coursesUp.flatMap((c) => c.offs.map((o) => [c.id, o.d, o.m]));
+    if (offs.length) {
+      q.push({
+        text: 'INSERT INTO course_off_days (course_id, day, memo) SELECT * FROM unnest($1::text[], $2::date[], $3::text[]) ON CONFLICT DO NOTHING',
+        params: [0, 1, 2].map((i) => offs.map((r) => r[i])),
+      });
+    }
+    const ovs = coursesUp.flatMap((c) => c.ovs.map((o) => [c.id, o.d, o.h, o.m, o.mode]));
+    if (ovs.length) {
+      q.push({
+        text: 'INSERT INTO course_hour_overrides (course_id, day, hours, memo, delivery) SELECT * FROM unnest($1::text[], $2::date[], $3::numeric[], $4::text[], $5::text[]) ON CONFLICT DO NOTHING',
+        params: [0, 1, 2, 3, 4].map((i) => ovs.map((r) => r[i])),
+      });
+    }
+  }
+  if (coursesDel.length) q.push({ text: 'DELETE FROM courses WHERE id = ANY($1::text[])', params: [coursesDel] });
+  if (roomsDel.length) q.push({ text: 'DELETE FROM rooms WHERE id = ANY($1::text[])', params: [roomsDel] });
+  if (holUp.length) {
+    q.push({
+      text: 'INSERT INTO holidays (day, name) SELECT * FROM unnest($1::date[], $2::text[]) ON CONFLICT (day) DO UPDATE SET name = EXCLUDED.name',
+      params: [holUp.map((h) => h.d), holUp.map((h) => h.n)],
+    });
+  }
+  if (holDel.length) q.push({ text: 'DELETE FROM holidays WHERE day = ANY($1::date[])', params: [holDel] });
+  return q;
+}
+
+const BUMP = { text: 'UPDATE app_meta SET revision = revision + 1, updated_at = now() WHERE id = 1' };
+// 화면이 알고 있는 변경 번호(baseRevision)와 DB의 번호가 다르면, 그사이 다른 사람이 저장한 것입니다.
+// 같은 트랜잭션 안에서 행을 잠그고 확인하므로, 번호가 다르면 아무것도 바꾸지 않고 409를 돌려줍니다.
+const GUARD = (rev) => ({ text: 'SELECT 1 / (CASE WHEN revision = $1 THEN 1 ELSE 0 END) AS ok FROM app_meta WHERE id = 1 FOR UPDATE', params: [rev] });
+
+function explain(err) {
+  const msg = String(err?.message || err);
+  if (/relation "?(app_meta|rooms|courses|holidays)"? does not exist/i.test(msg)) {
+    return new ApiError(503, 'DB 테이블이 없습니다. Neon SQL Editor에서 db/schema.sql을 먼저 실행하세요.');
+  }
+  if (/division by zero/i.test(msg)) {
+    const e = new ApiError(409, '다른 사람이 먼저 저장했습니다. 최신 DB 내용을 확인한 뒤 다시 저장합니다.');
+    e.conflict = true;
+    return e;
+  }
+  if (/column "?delivery"? (of relation "?\w+"? )?does not exist|null value in column "?hours"?/i.test(msg)) {
+    return new ApiError(503, 'DB 구조 업데이트가 필요합니다. Neon SQL Editor에서 db/migrate-002-delivery.sql을 실행하세요.');
+  }
+  if (/not a valid URL|invalid connection string/i.test(msg)) {
+    return new ApiError(503, 'DATABASE_URL 형식이 올바르지 않습니다. Neon의 Connect 화면에 나오는 postgresql:// 로 시작하는 연결 문자열 전체를 넣으세요.');
+  }
+  if (/password authentication failed|getaddrinfo|ENOTFOUND|fetch failed/i.test(msg)) {
+    return new ApiError(503, 'DB에 연결할 수 없습니다. DATABASE_URL 값을 확인하세요.');
+  }
+  return err instanceof ApiError ? err : new ApiError(500, 'DB 처리 중 오류: ' + msg.slice(0, 300));
+}
+
+// method: 'GET' | 'POST', path: 'state' | 'revision' | 'health' | 'sync'
+export async function handleApi({ method, path, body, run }) {
+  try {
+    if (method === 'GET' && path === 'health') {
+      const [meta] = await run([STATE_QUERIES[0]]);
+      return { status: 200, data: { ok: true, revision: meta[0]?.revision ?? 0 } };
+    }
+    if (method === 'GET' && path === 'revision') {
+      const [meta] = await run([STATE_QUERIES[0]]);
+      return { status: 200, data: { revision: meta[0]?.revision ?? 0 } };
+    }
+    if (method === 'GET' && path === 'state') {
+      return { status: 200, data: shapeState(await run(STATE_QUERIES)) };
+    }
+    if (method === 'POST' && path === 'sync') {
+      const queries = buildSyncQueries(body?.ops);
+      const base = Number.isInteger(body?.baseRevision) ? [GUARD(body.baseRevision)] : [];
+      const all = queries.length ? [...base, ...queries, BUMP, ...STATE_QUERIES] : STATE_QUERIES;
+      const res = await run(all);
+      return { status: 200, data: shapeState(res.slice(-STATE_QUERIES.length)) };
+    }
+    return { status: 404, data: { error: '없는 API입니다' } };
+  } catch (err) {
+    const e = err instanceof ApiError ? err : explain(err);
+    return { status: e.status || 500, data: { error: e.message, ...(e.conflict ? { conflict: true } : {}) } };
+  }
+}
