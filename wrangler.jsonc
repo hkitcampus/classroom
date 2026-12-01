@@ -1,0 +1,12 @@
+{
+  // Cloudflare에서 만드는 Worker 이름과 같아야 합니다. 다른 이름을 쓰려면 여기도 바꾸세요.
+  "name": "classroom-board",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true }
+}

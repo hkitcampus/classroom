@@ -1,0 +1,104 @@
+-- 강의장 사용 관리 · NeonDB 스키마
+-- Neon 콘솔 > SQL Editor 에 이 파일 내용 전체를 붙여넣고 Run 을 누르세요.
+-- 여러 번 실행해도 안전합니다. 이미 있는 테이블과 데이터는 그대로 둡니다.
+
+-- 강의장과 임시 강의장 (kind = 'room' 운영 강의장, 'temp' 임시 강의장)
+CREATE TABLE IF NOT EXISTS rooms (
+  id          text PRIMARY KEY,
+  kind        text NOT NULL DEFAULT 'room' CHECK (kind IN ('room', 'temp')),
+  name        text NOT NULL,
+  capacity    integer CHECK (capacity >= 0),
+  area        numeric(8,2) CHECK (area >= 0),
+  room_no     text NOT NULL DEFAULT '',
+  sort_order  integer NOT NULL DEFAULT 0,
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
+-- 과정 정보와 강의장 배정 (room_id 가 비어 있으면 미배정)
+CREATE TABLE IF NOT EXISTS courses (
+  id           text PRIMARY KEY,
+  name         text NOT NULL,
+  short_name   text NOT NULL DEFAULT '',
+  cohort       text NOT NULL DEFAULT '',
+  total_hours  numeric(7,2) NOT NULL CHECK (total_hours > 0),
+  daily_hours  numeric(5,2) NOT NULL CHECK (daily_hours > 0 AND daily_hours <= 24),
+  color        text NOT NULL DEFAULT '#1240e0',
+  room_id      text REFERENCES rooms(id) ON DELETE SET NULL,
+  start_date   date,
+  memo         text NOT NULL DEFAULT '',
+  is_sample    boolean NOT NULL DEFAULT false,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS courses_room_idx ON courses (room_id);
+
+-- 과정별 휴강일 (훈련일에서 제외)
+CREATE TABLE IF NOT EXISTS course_off_days (
+  course_id  text NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  day        date NOT NULL,
+  memo       text NOT NULL DEFAULT '',
+  PRIMARY KEY (course_id, day)
+);
+
+-- 과정별 특정일 교육시간 (주말·공휴일이면 보강일)
+CREATE TABLE IF NOT EXISTS course_hour_overrides (
+  course_id  text NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  day        date NOT NULL,
+  hours      numeric(5,2) NOT NULL CHECK (hours >= 0 AND hours <= 24),
+  memo       text NOT NULL DEFAULT '',
+  PRIMARY KEY (course_id, day)
+);
+
+-- 공휴일 (종료일 계산과 현황표 '구분' 열에 사용)
+CREATE TABLE IF NOT EXISTS holidays (
+  day   date PRIMARY KEY,
+  name  text NOT NULL
+);
+
+-- 변경 번호: 저장할 때마다 1씩 올라가며, 다른 사용자의 변경을 알아채는 데 씁니다
+CREATE TABLE IF NOT EXISTS app_meta (
+  id          integer PRIMARY KEY CHECK (id = 1),
+  revision    bigint NOT NULL DEFAULT 0,
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO app_meta (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
+-- 기본 강의장: rooms 테이블이 비어 있을 때만 넣습니다
+INSERT INTO rooms (id, kind, name, capacity, area, room_no, sort_order)
+SELECT * FROM (VALUES
+  ('R1', 'room', '1강의실', 30, 62, '401호', 0),
+  ('R2', 'room', '2강의실', 40, 80, '401호', 1),
+  ('R3', 'room', '3강의실', 20, 64, '402호', 2),
+  ('R4', 'room', '4강의실', 20, 69, '511호', 3),
+  ('R5', 'room', '5강의실', 40, 85, '611호', 4),
+  ('R6', 'room', '6강의실', 40, 92, '1101호', 5),
+  ('R7', 'room', '실험실', 30, 90, '510호', 6),
+  ('T1', 'temp', '임시 A', NULL, NULL, '', 0),
+  ('T2', 'temp', '임시 B', NULL, NULL, '', 1)
+) AS v (id, kind, name, capacity, area, room_no, sort_order)
+WHERE NOT EXISTS (SELECT 1 FROM rooms);
+
+-- 기본 공휴일 2025~2030 (2029~2030년은 음력·대체공휴일 규칙으로 계산한 예상일, 선거일 미포함)
+INSERT INTO holidays (day, name) VALUES
+  ('2025-01-01','신정'), ('2025-01-27','징검다리'), ('2025-01-28','설'), ('2025-01-29','설'), ('2025-01-30','설'), ('2025-01-31','징검다리'),
+  ('2025-03-01','삼일절'), ('2025-03-03','대체공휴일'), ('2025-05-01','노동절'), ('2025-05-02','징검다리'), ('2025-05-05','어린이날'), ('2025-05-06','대체공휴일'),
+  ('2025-06-06','현충일'), ('2025-08-15','광복절'), ('2025-10-03','개천절'), ('2025-10-06','추석'), ('2025-10-07','추석'), ('2025-10-08','대체휴가'),
+  ('2025-10-09','한글날'), ('2025-12-25','성탄절'), ('2026-01-01','신정'), ('2026-02-16','설'), ('2026-02-17','설'), ('2026-02-18','설'),
+  ('2026-03-01','삼일절'), ('2026-03-02','대체공휴일'), ('2026-05-05','어린이날'), ('2026-05-25','석탄절 대체'), ('2026-06-03','지방선거'), ('2026-06-06','현충일'),
+  ('2026-07-17','제헌절'), ('2026-08-15','광복절'), ('2026-08-17','대체휴일'), ('2026-09-24','추석'), ('2026-09-25','추석'), ('2026-09-26','추석'),
+  ('2026-10-03','개천절'), ('2026-10-05','대체휴일'), ('2026-10-09','한글날'), ('2026-12-25','성탄절'), ('2027-01-01','신정'), ('2027-02-06','설'),
+  ('2027-02-07','설'), ('2027-02-08','설'), ('2027-02-09','대체휴일'), ('2027-03-01','삼일절'), ('2027-05-01','노동절'), ('2027-05-03','대체휴일'),
+  ('2027-05-05','어린이날'), ('2027-05-13','석탄절'), ('2027-06-06','현충일'), ('2027-07-17','제헌절'), ('2027-07-19','대체휴일'), ('2027-08-15','광복절'),
+  ('2027-08-16','대체휴일'), ('2027-09-14','추석'), ('2027-09-15','추석'), ('2027-09-16','추석'), ('2027-10-03','개천절'), ('2027-10-04','대체휴일'),
+  ('2027-10-09','한글날'), ('2027-10-11','대체휴일'), ('2027-12-25','성탄절'), ('2027-12-27','대체휴일'), ('2028-01-01','신정'), ('2028-01-26','설'),
+  ('2028-01-27','설'), ('2028-01-28','설'), ('2028-03-01','삼일절'), ('2028-04-12','총선'), ('2028-05-01','노동절'), ('2028-05-02','석탄절'),
+  ('2028-05-05','어린이날'), ('2028-06-06','현충일'), ('2028-07-17','제헌절'), ('2028-08-15','광복절'), ('2028-10-02','추석'), ('2028-10-03','추석'),
+  ('2028-10-04','추석'), ('2028-10-05','대체휴일'), ('2028-10-09','한글날'), ('2028-12-25','성탄절'), ('2029-01-01','신정'), ('2029-02-12','설'),
+  ('2029-02-13','설'), ('2029-02-14','설'), ('2029-03-01','삼일절'), ('2029-05-01','노동절'), ('2029-05-05','어린이날'), ('2029-05-07','대체휴일'),
+  ('2029-05-20','석탄절'), ('2029-05-21','대체휴일'), ('2029-06-06','현충일'), ('2029-07-17','제헌절'), ('2029-08-15','광복절'), ('2029-09-21','추석'),
+  ('2029-09-22','추석'), ('2029-09-23','추석'), ('2029-09-24','대체휴일'), ('2029-10-03','개천절'), ('2029-10-09','한글날'), ('2029-12-25','성탄절'),
+  ('2030-01-01','신정'), ('2030-02-02','설'), ('2030-02-03','설'), ('2030-02-04','설'), ('2030-02-05','대체휴일'), ('2030-03-01','삼일절'),
+  ('2030-05-01','노동절'), ('2030-05-05','어린이날'), ('2030-05-06','대체휴일'), ('2030-05-09','석탄절'), ('2030-06-06','현충일'), ('2030-07-17','제헌절'),
+  ('2030-08-15','광복절'), ('2030-09-11','추석'), ('2030-09-12','추석'), ('2030-09-13','추석'), ('2030-10-03','개천절'), ('2030-10-09','한글날'),
+  ('2030-12-25','성탄절')
+ON CONFLICT (day) DO NOTHING;
