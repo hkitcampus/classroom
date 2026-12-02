@@ -24,9 +24,9 @@ const lastByKey = (items, key) => [...new Map(items.map((x) => [x[key], x])).val
 
 const STATE_QUERIES = [
   { text: 'SELECT revision::int AS revision FROM app_meta WHERE id = 1' },
-  { text: 'SELECT id, kind, name, capacity::float8 AS cap, area::float8 AS area, room_no AS ho FROM rooms ORDER BY kind, sort_order, id' },
-  { text: 'SELECT id, code, business AS biz, name, short_name AS short, total_hours::float8 AS total, unit_price AS price, is_sample AS ex FROM programs ORDER BY code, name, id' },
-  { text: "SELECT id, coalesce(program_id, '') AS pid, name, short_name AS short, cohort, total_hours::float8 AS total, daily_hours::float8 AS daily, color, coalesce(room_id, '') AS room, coalesce(start_date::text, '') AS start, memo, is_sample AS ex, delivery AS mode, trainees FROM courses ORDER BY created_at, id" },
+  { text: 'SELECT id, kind, name, capacity::float8 AS cap, area::float8 AS area, room_no AS ho, hidden FROM rooms ORDER BY kind, sort_order, id' },
+  { text: 'SELECT id, code, business AS biz, name, short_name AS short, total_hours::float8 AS total, unit_price AS price, is_sample AS ex, hidden FROM programs ORDER BY code, name, id' },
+  { text: "SELECT id, coalesce(program_id, '') AS pid, name, short_name AS short, cohort, total_hours::float8 AS total, daily_hours::float8 AS daily, color, coalesce(room_id, '') AS room, coalesce(start_date::text, '') AS start, memo, is_sample AS ex, delivery AS mode, trainees, hidden FROM courses ORDER BY created_at, id" },
   { text: 'SELECT course_id AS c, day::text AS d, memo AS m FROM course_off_days ORDER BY day' },
   { text: 'SELECT course_id AS c, day::text AS d, hours::float8 AS h, memo AS m, delivery AS mode FROM course_hour_overrides ORDER BY day' },
   { text: 'SELECT day::text AS d, name AS n FROM holidays ORDER BY day' },
@@ -38,7 +38,7 @@ export function shapeState([meta, rooms, programs, courses, offs, ovs, holidays]
   for (const o of ovs) byId.get(o.c)?.ovs.push({ d: o.d, h: o.h, m: o.m, mode: o.mode });
   return {
     revision: meta[0]?.revision ?? 0,
-    rooms: rooms.filter((r) => r.kind === 'room').map((r) => ({ id: r.id, name: r.name, cap: r.cap ?? '', area: r.area ?? '', ho: r.ho })),
+    rooms: rooms.filter((r) => r.kind === 'room').map((r) => ({ id: r.id, name: r.name, cap: r.cap ?? '', area: r.area ?? '', ho: r.ho, hidden: !!r.hidden })),
     temps: rooms.filter((r) => r.kind === 'temp').map((r) => ({ id: r.id, name: r.name })),
     programs: programs.map((p) => ({ ...p, price: p.price ?? null })),
     courses: [...byId.values()],
@@ -54,7 +54,7 @@ function cleanRoom(r) {
   const cap = numOrNull(r.cap), area = numOrNull(r.area);
   if (cap !== null && (cap < 0 || cap > 100000)) bad('정원');
   if (area !== null && (area < 0 || area > 999999)) bad('면적');
-  return { id: r.id, kind, name, cap: cap === null ? null : Math.round(cap), area, ho: text(r.ho, 30), sort: Math.max(0, Math.min(10000, Math.round(+r.sort || 0))) };
+  return { id: r.id, kind, name, cap: cap === null ? null : Math.round(cap), area, ho: text(r.ho, 30), sort: Math.max(0, Math.min(10000, Math.round(+r.sort || 0))), hidden: !!r.hidden };
 }
 
 // 과정 정보: 사업명·과정명·현황표용 이름·총시간·단가. 배정(courses)이 program_id 로 참조합니다
@@ -66,7 +66,7 @@ function cleanProgram(p) {
   if (!(total > 0 && total <= 100000)) bad('총시간');
   const price = numOrNull(p.price);
   if (price !== null && !(price >= 0 && price <= 10000000)) bad('단가');
-  return { id: p.id, code: text(p.code, 20), biz: text(p.biz, 20).trim() || '기타', name, short: text(p.short, 40), total, price: price === null ? null : Math.round(price), ex: !!p.ex };
+  return { id: p.id, code: text(p.code, 20), biz: text(p.biz, 20).trim() || '기타', name, short: text(p.short, 40), total, price: price === null ? null : Math.round(price), ex: !!p.ex, hidden: !!p.hidden };
 }
 
 function cleanCourse(c) {
@@ -96,7 +96,7 @@ function cleanCourse(c) {
     if (h !== null && !(h >= 0 && h <= 24)) bad('특정일 교육시간');
     return { d: o.d, h, m: text(o.m, 100), mode: o.mode === 'online' ? 'online' : 'face' };
   }), 'd');
-  return { id: c.id, pid, name, short: text(c.short, 40), cohort: text(c.cohort, 30), total, daily, color, room, start, memo: text(c.memo, 2000), ex: !!c.ex, mode, offs, ovs, trainees };
+  return { id: c.id, pid, name, short: text(c.short, 40), cohort: text(c.cohort, 30), total, daily, color, room, start, memo: text(c.memo, 2000), ex: !!c.ex, mode, offs, ovs, trainees, hidden: !!c.hidden };
 }
 
 function cleanHoliday(h) {
@@ -121,38 +121,38 @@ export function buildSyncQueries(ops) {
   const q = [];
   if (roomsUp.length) {
     q.push({
-      text: `INSERT INTO rooms (id, kind, name, capacity, area, room_no, sort_order, updated_at)
-        SELECT u.id, u.kind, u.name, u.cap, u.area, u.ho, u.sort, now()
-        FROM unnest($1::text[], $2::text[], $3::text[], $4::int[], $5::numeric[], $6::text[], $7::int[]) AS u (id, kind, name, cap, area, ho, sort)
+      text: `INSERT INTO rooms (id, kind, name, capacity, area, room_no, sort_order, hidden, updated_at)
+        SELECT u.id, u.kind, u.name, u.cap, u.area, u.ho, u.sort, u.hidden, now()
+        FROM unnest($1::text[], $2::text[], $3::text[], $4::int[], $5::numeric[], $6::text[], $7::int[], $8::bool[]) AS u (id, kind, name, cap, area, ho, sort, hidden)
         ON CONFLICT (id) DO UPDATE SET kind = EXCLUDED.kind, name = EXCLUDED.name, capacity = EXCLUDED.capacity,
-          area = EXCLUDED.area, room_no = EXCLUDED.room_no, sort_order = EXCLUDED.sort_order, updated_at = now()`,
-      params: ['id', 'kind', 'name', 'cap', 'area', 'ho', 'sort'].map((k) => roomsUp.map((r) => r[k])),
+          area = EXCLUDED.area, room_no = EXCLUDED.room_no, sort_order = EXCLUDED.sort_order, hidden = EXCLUDED.hidden, updated_at = now()`,
+      params: ['id', 'kind', 'name', 'cap', 'area', 'ho', 'sort', 'hidden'].map((k) => roomsUp.map((r) => r[k])),
     });
   }
   if (progsUp.length) {
     q.push({
-      text: `INSERT INTO programs (id, code, business, name, short_name, total_hours, unit_price, is_sample, updated_at)
-        SELECT u.id, u.code, u.biz, u.name, u.short, u.total, u.price, u.ex, now()
-        FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::numeric[], $7::int[], $8::bool[]) AS u (id, code, biz, name, short, total, price, ex)
+      text: `INSERT INTO programs (id, code, business, name, short_name, total_hours, unit_price, is_sample, hidden, updated_at)
+        SELECT u.id, u.code, u.biz, u.name, u.short, u.total, u.price, u.ex, u.hidden, now()
+        FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::numeric[], $7::int[], $8::bool[], $9::bool[]) AS u (id, code, biz, name, short, total, price, ex, hidden)
         ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, business = EXCLUDED.business, name = EXCLUDED.name, short_name = EXCLUDED.short_name,
-          total_hours = EXCLUDED.total_hours, unit_price = EXCLUDED.unit_price, is_sample = EXCLUDED.is_sample, updated_at = now()`,
-      params: ['id', 'code', 'biz', 'name', 'short', 'total', 'price', 'ex'].map((k) => progsUp.map((p) => p[k])),
+          total_hours = EXCLUDED.total_hours, unit_price = EXCLUDED.unit_price, is_sample = EXCLUDED.is_sample, hidden = EXCLUDED.hidden, updated_at = now()`,
+      params: ['id', 'code', 'biz', 'name', 'short', 'total', 'price', 'ex', 'hidden'].map((k) => progsUp.map((p) => p[k])),
     });
   }
   if (coursesUp.length) {
     const ids = coursesUp.map((c) => c.id);
     q.push({
-      text: `INSERT INTO courses (id, program_id, trainees, name, short_name, cohort, total_hours, daily_hours, color, room_id, start_date, memo, is_sample, delivery, updated_at)
-        SELECT u.id, p.id, u.trainees, u.name, u.short, u.cohort, u.total, u.daily, u.color, r.id, u.start, u.memo, u.ex, u.mode, now()
-        FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::numeric[], $6::numeric[], $7::text[], $8::text[], $9::date[], $10::text[], $11::bool[], $12::text[], $13::text[], $14::int[])
-          AS u (id, name, short, cohort, total, daily, color, room, start, memo, ex, mode, pid, trainees)
+      text: `INSERT INTO courses (id, program_id, trainees, hidden, name, short_name, cohort, total_hours, daily_hours, color, room_id, start_date, memo, is_sample, delivery, updated_at)
+        SELECT u.id, p.id, u.trainees, u.hidden, u.name, u.short, u.cohort, u.total, u.daily, u.color, r.id, u.start, u.memo, u.ex, u.mode, now()
+        FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::numeric[], $6::numeric[], $7::text[], $8::text[], $9::date[], $10::text[], $11::bool[], $12::text[], $13::text[], $14::int[], $15::bool[])
+          AS u (id, name, short, cohort, total, daily, color, room, start, memo, ex, mode, pid, trainees, hidden)
         LEFT JOIN rooms r ON r.id = u.room
         LEFT JOIN programs p ON p.id = u.pid
-        ON CONFLICT (id) DO UPDATE SET program_id = EXCLUDED.program_id, trainees = EXCLUDED.trainees, name = EXCLUDED.name, short_name = EXCLUDED.short_name, cohort = EXCLUDED.cohort,
+        ON CONFLICT (id) DO UPDATE SET program_id = EXCLUDED.program_id, trainees = EXCLUDED.trainees, hidden = EXCLUDED.hidden, name = EXCLUDED.name, short_name = EXCLUDED.short_name, cohort = EXCLUDED.cohort,
           total_hours = EXCLUDED.total_hours, daily_hours = EXCLUDED.daily_hours, color = EXCLUDED.color,
           room_id = EXCLUDED.room_id, start_date = EXCLUDED.start_date, memo = EXCLUDED.memo,
           is_sample = EXCLUDED.is_sample, delivery = EXCLUDED.delivery, updated_at = now()`,
-      params: ['id', 'name', 'short', 'cohort', 'total', 'daily', 'color', 'room', 'start', 'memo', 'ex', 'mode', 'pid', 'trainees'].map((k) => coursesUp.map((c) => c[k])),
+      params: ['id', 'name', 'short', 'cohort', 'total', 'daily', 'color', 'room', 'start', 'memo', 'ex', 'mode', 'pid', 'trainees', 'hidden'].map((k) => coursesUp.map((c) => c[k])),
     });
     q.push({ text: 'DELETE FROM course_off_days WHERE course_id = ANY($1::text[])', params: [ids] });
     q.push({ text: 'DELETE FROM course_hour_overrides WHERE course_id = ANY($1::text[])', params: [ids] });
@@ -189,10 +189,10 @@ const BUMP = { text: 'UPDATE app_meta SET revision = revision + 1, updated_at = 
 // 같은 트랜잭션 안에서 행을 잠그고 확인하므로, 번호가 다르면 아무것도 바꾸지 않고 409를 돌려줍니다.
 const GUARD = (rev) => ({ text: 'SELECT 1 / (CASE WHEN revision = $1 THEN 1 ELSE 0 END) AS ok FROM app_meta WHERE id = 1 FOR UPDATE', params: [rev] });
 
-const MIGRATE = 'DB 구조 업데이트가 필요합니다. Neon SQL Editor에서 db/migrate-004-trainees.sql을 실행하세요.';
+const MIGRATE = 'DB 구조 업데이트가 필요합니다. Neon SQL Editor에서 db/migrate-005-hidden.sql을 실행하세요.';
 function explain(err) {
   const msg = String(err?.message || err);
-  if (/relation "?programs"? does not exist|column "?(program_id|trainees)"? (of relation "?\w+"? )?does not exist/i.test(msg)) return new ApiError(503, MIGRATE);
+  if (/relation "?programs"? does not exist|column "?(program_id|trainees|hidden)"? (of relation "?\w+"? )?does not exist/i.test(msg)) return new ApiError(503, MIGRATE);
   if (/relation "?(app_meta|rooms|courses|holidays)"? does not exist/i.test(msg)) {
     return new ApiError(503, 'DB 테이블이 없습니다. Neon SQL Editor에서 db/schema.sql을 먼저 실행하세요.');
   }
