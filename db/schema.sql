@@ -14,7 +14,22 @@ CREATE TABLE IF NOT EXISTS rooms (
   updated_at  timestamptz NOT NULL DEFAULT now()
 );
 
--- 과정 정보와 강의장 배정 (room_id 가 비어 있으면 미배정)
+-- 과정 정보: 사업명(KDT·KND·KDC·일경험·기타), 과정명, 현황표용 이름, 총시간, 단가, 과정 코드
+CREATE TABLE IF NOT EXISTS programs (
+  id           text PRIMARY KEY,
+  code         text NOT NULL DEFAULT '',
+  business     text NOT NULL DEFAULT '기타',
+  name         text NOT NULL,
+  short_name   text NOT NULL DEFAULT '',
+  total_hours  numeric(7,2) NOT NULL CHECK (total_hours > 0),
+  unit_price   integer CHECK (unit_price >= 0),
+  is_sample    boolean NOT NULL DEFAULT false,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now()
+);
+
+-- 과정 관리(배정): 과정 정보(program_id)를 회차별로 강의장에 배정 (room_id 가 비어 있으면 미배정)
+-- name·short_name·total_hours 는 과정 정보의 값을 함께 저장해 둔 사본입니다
 -- 과정의 교육 방식: delivery = 'face'(대면) | 'online'(비대면, 강의장 없음)
 CREATE TABLE IF NOT EXISTS courses (
   id           text PRIMARY KEY,
@@ -29,6 +44,8 @@ CREATE TABLE IF NOT EXISTS courses (
   memo         text NOT NULL DEFAULT '',
   is_sample    boolean NOT NULL DEFAULT false,
   delivery     text NOT NULL DEFAULT 'face' CHECK (delivery IN ('face', 'online')),
+  program_id   text REFERENCES programs(id) ON DELETE SET NULL,
+  trainees     integer CHECK (trainees IS NULL OR trainees >= 0),
   created_at   timestamptz NOT NULL DEFAULT now(),
   updated_at   timestamptz NOT NULL DEFAULT now()
 );
@@ -79,6 +96,28 @@ BEGIN
     ALTER TABLE course_hour_overrides ADD CONSTRAINT course_hour_overrides_delivery_check CHECK (delivery IN ('face', 'online'));
   END IF;
 END $$;
+ALTER TABLE courses ADD COLUMN IF NOT EXISTS program_id text REFERENCES programs(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS courses_program_idx ON courses (program_id);
+ALTER TABLE courses ADD COLUMN IF NOT EXISTS trainees integer CHECK (trainees IS NULL OR trainees >= 0);
+-- 과정 정보와 연결되지 않은 기존 과정은 과정명·총시간이 같은 것끼리 과정 정보 하나로 묶어 연결합니다
+WITH grp AS (
+  SELECT c.name, c.total_hours,
+         (array_agg(c.short_name ORDER BY c.start_date DESC NULLS LAST, c.created_at DESC))[1] AS short_name,
+         bool_and(c.is_sample) AS is_sample, min(c.created_at) AS first_at
+  FROM courses c WHERE c.program_id IS NULL
+    AND NOT EXISTS (SELECT 1 FROM programs p WHERE p.id = 'P' || left(md5(c.name || '|' || c.total_hours::text), 12))
+  GROUP BY c.name, c.total_hours
+), base AS (
+  SELECT coalesce(max(substring(code FROM '^P-([0-9]+)$')::int), 0) AS n FROM programs
+)
+INSERT INTO programs (id, code, business, name, short_name, total_hours, unit_price, is_sample)
+SELECT 'P' || left(md5(g.name || '|' || g.total_hours::text), 12),
+       'P-' || lpad((base.n + row_number() OVER (ORDER BY g.first_at, g.name))::text, 3, '0'),
+       '기타', g.name, g.short_name, g.total_hours, NULL, g.is_sample
+FROM grp g CROSS JOIN base
+ON CONFLICT (id) DO NOTHING;
+UPDATE courses c SET program_id = p.id FROM programs p
+WHERE c.program_id IS NULL AND p.id = 'P' || left(md5(c.name || '|' || c.total_hours::text), 12);
 
 -- 기본 강의장: rooms 테이블이 비어 있을 때만 넣습니다
 INSERT INTO rooms (id, kind, name, capacity, area, room_no, sort_order)
