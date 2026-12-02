@@ -6,9 +6,9 @@
 <title>강의장 사용 관리</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..600&family=Noto+Sans+KR:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <!-- 저장된 색상 테마를 스타일보다 먼저 정해 새로고침할 때 색이 번쩍이지 않게 합니다 -->
-<script>try{var t=(JSON.parse(localStorage.getItem('hk-classroom-view-v1')||'{}')||{}).theme;if(['ink','coral','forest','mustard','dark'].indexOf(t)>-1)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=(JSON.parse(localStorage.getItem('hk-classroom-view-v1')||'{}')||{}).theme;t={dark:'night',forest:'mint'}[t]||t;if(['paper','mint','lavender','night','indigo'].indexOf(t)>-1)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style id="cw"></style><!-- 현황표 열 너비(app.js가 채움) -->
 <link rel="stylesheet" href="style.css">
 </head>
@@ -18,7 +18,7 @@
     <h1>강의장 사용 관리</h1>
     <div class="kp" id="kp"></div>
     <div class="hr">
-      <label class="thl" title="색상 테마 · 이 기기에만 저장됩니다"><span>테마</span><select id="theme" class="thm" aria-label="색상 테마"><option value="ink">잉크 (기본)</option><option value="coral">코랄</option><option value="forest">포레스트</option><option value="mustard">머스터드</option><option value="dark">다크</option></select></label>
+      <label class="thl" title="색상 테마 · 이 기기에만 저장됩니다"><span>테마</span><select id="theme" class="thm" aria-label="색상 테마"><option value="paper">페이퍼 (기본)</option><option value="mint">민트</option><option value="lavender">라벤더</option><option value="night">나이트</option><option value="indigo">인디고</option></select></label>
       <button type="button" class="sync s-local" id="sync">불러오는 중…</button>
     </div>
   </div>
