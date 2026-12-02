@@ -6,7 +6,8 @@ stackLabels();new MutationObserver(stackLabels).observe(document,{childList:true
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const KEY='hk-classroom-board-v1',DAY=864e5,WK='일월화수목금토';
 // 기기별(브라우저별) 화면 설정: 색상 테마, 과정 목록 정렬과 직접 정한 순서
-const THEMES={ink:'잉크',coral:'코랄',forest:'포레스트',mustard:'머스터드',dark:'다크'};
+const THEMES={paper:'페이퍼',mint:'민트',lavender:'라벤더',night:'나이트',indigo:'인디고'};
+const OLD_THEMES={dark:'night',forest:'mint'}; // 예전 테마를 고른 기기는 가장 가까운 새 테마로 이어갑니다
 const SORTS={name:'과정명',cohort:'회차',trainees:'수강생',daily:'1일',room:'강의장',start:'시작일',end:'종료일',status:'상태',fee:'훈련비'};
 // 과정 정보: 사업명과 단가 선택지
 const BIZ=['KDT','KND','KDC','일경험','기타'],PRICES=[9477,12100,14500,14580,18150,24500];
@@ -94,7 +95,7 @@ function norm(o){
   if(!/^\d{4}-\d{2}$/.test(s.view.from))s.view.from=todayS.slice(0,7);
   s.view.colW=Object.fromEntries(Object.entries(s.view.colW&&typeof s.view.colW==='object'?s.view.colW:{}).filter(([k,v])=>/^(s[012]|[RT][0-9A-Za-z_-]{1,39}|ON\d{1,3})$/.test(k)&&+v>=16&&+v<=800).map(([k,v])=>[k,Math.round(+v)]));
   s.view.unused=!!s.view.unused;
-  s.view.theme=THEMES[s.view.theme]?s.view.theme:'';
+  s.view.theme=OLD_THEMES[s.view.theme]||s.view.theme;s.view.theme=THEMES[s.view.theme]?s.view.theme:'';
   {const cs=s.view.csort;s.view.csort=cs&&(SORTS[cs.k]||cs.k==='manual')?{k:cs.k,d:cs.d===-1?-1:1}:{k:'start',d:1}}
   {const ps=s.view.psort;s.view.psort=ps&&(PSORTS[ps.k]||ps.k==='manual')?{k:ps.k,d:ps.d===-1?-1:1}:{k:'manual',d:1}}
   s.view.porder=Array.isArray(s.view.porder)?[...new Set(s.view.porder.filter(x=>typeof x==='string'&&x.length<80))].slice(0,3000):[];
@@ -1064,7 +1065,7 @@ $('#csel').onchange=e=>{const[k,d]=e.target.value.split(':');setSort(k,+d||1)};
 setupDrag('c','#ctb','#p-courses','c',applyManual,renderCourses);
 // 색상 테마 (이 기기에만 저장)
 const osDark=matchMedia('(prefers-color-scheme: dark)');
-function applyTheme(){const t=S.view.theme||(osDark.matches?'dark':'ink');document.documentElement.dataset.theme=t;$('#theme').value=t}
+function applyTheme(){const t=S.view.theme||(osDark.matches?'night':'paper');document.documentElement.dataset.theme=t;$('#theme').value=t}
 osDark.addEventListener?.('change',()=>{if(!S.view.theme)applyTheme()});
 $('#theme').onchange=e=>{S.view.theme=THEMES[e.target.value]?e.target.value:'';save();applyTheme();toast(`${THEMES[e.target.value]} 테마로 바꿨습니다 · 이 기기에만 저장됩니다`)};
 applyTheme();
