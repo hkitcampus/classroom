@@ -62,10 +62,18 @@ async function check(env) {
     const sql = neon(url);
     const [ok] = await sql.transaction([sql.query(
       "SELECT to_regclass('public.app_meta') IS NOT NULL AS has_tables, " +
-      "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'courses' AND column_name = 'delivery') AS has_delivery")]);
+      "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'courses' AND column_name = 'delivery') AS has_delivery, " +
+      "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'courses' AND column_name = 'program_id') AS has_program, " +
+      "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'courses' AND column_name = 'trainees') AS has_trainees, " +
+      "to_regclass('public.programs') IS NOT NULL AS has_programs")]);
     out.DB_연결 = '성공';
     out.테이블 = ok[0]?.has_tables ? '있음' : '없음 (Neon SQL Editor에서 db/schema.sql을 실행하세요)';
-    out.DB_구조 = !ok[0]?.has_tables ? '확인 안 함' : ok[0]?.has_delivery ? '최신 (대면·비대면 지원)' : '업데이트 필요 (db/migrate-002-delivery.sql 실행)';
+    const latest = ok[0]?.has_delivery && ok[0]?.has_program && ok[0]?.has_programs && ok[0]?.has_trainees;
+    out.DB_구조 = !ok[0]?.has_tables ? '확인 안 함' : latest ? '최신 (수강생·과정 정보 분리·대면/비대면 지원)' : '업데이트 필요 (db/migrate-004-trainees.sql 실행)';
+    if (latest) {
+      const [left] = await sql.transaction([sql.query('SELECT count(*)::int AS n FROM courses WHERE program_id IS NULL')]);
+      out.과정정보_연결 = left[0]?.n ? `연결 안 된 배정 ${left[0].n}개 (db/migrate-004-trainees.sql을 한 번 더 실행하세요)` : '모두 연결됨';
+    }
   } catch (e) {
     out.DB_연결 = '실패: ' + redact(e?.message || e, url).slice(0, 200);
   }
