@@ -1,0 +1,85 @@
+-- 강의장 사용 관리 · DB 업데이트 4: 과정 정보 분리 + 수강생(훈련비 계산용)
+-- Neon 콘솔 > SQL Editor 에 이 파일 내용 전체를 붙여넣고 Run 을 누르세요.
+-- 여러 번 실행해도 안전합니다. 기존 과정은 지우지 않고, 과정명·총시간이 같은 것끼리 과정 정보 하나로 묶어 연결합니다.
+-- 대면·비대면(002)과 과정 정보 분리(003)를 아직 하지 않았어도 이 파일 하나로 모두 적용됩니다.
+
+BEGIN;
+
+-- 1) 대면·비대면 구조 (002와 같음, 이미 있으면 건너뜀)
+ALTER TABLE courses ADD COLUMN IF NOT EXISTS delivery text NOT NULL DEFAULT 'face';
+ALTER TABLE course_hour_overrides ADD COLUMN IF NOT EXISTS delivery text NOT NULL DEFAULT 'face';
+ALTER TABLE course_hour_overrides ALTER COLUMN hours DROP NOT NULL;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'courses_delivery_check') THEN
+    ALTER TABLE courses ADD CONSTRAINT courses_delivery_check CHECK (delivery IN ('face', 'online'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'course_hour_overrides_delivery_check') THEN
+    ALTER TABLE course_hour_overrides ADD CONSTRAINT course_hour_overrides_delivery_check CHECK (delivery IN ('face', 'online'));
+  END IF;
+END $$;
+UPDATE courses SET room_id = NULL WHERE delivery = 'online' AND room_id IS NOT NULL;
+
+-- 2) 과정 정보 테이블 (사업명·과정명·현황표용·총시간·단가, 과정 코드)
+CREATE TABLE IF NOT EXISTS programs (
+  id           text PRIMARY KEY,
+  code         text NOT NULL DEFAULT '',
+  business     text NOT NULL DEFAULT '기타',
+  name         text NOT NULL,
+  short_name   text NOT NULL DEFAULT '',
+  total_hours  numeric(7,2) NOT NULL CHECK (total_hours > 0),
+  unit_price   integer CHECK (unit_price >= 0),
+  is_sample    boolean NOT NULL DEFAULT false,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now()
+);
+
+-- 3) 배정(courses)이 어느 과정 정보인지 가리키는 열
+ALTER TABLE courses ADD COLUMN IF NOT EXISTS program_id text REFERENCES programs(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS courses_program_idx ON courses (program_id);
+
+-- 4) 기존 과정 → 과정 정보 만들기 (과정명·총시간이 같으면 하나로 묶음, 사업명은 '기타', 단가는 미정)
+WITH grp AS (
+  SELECT c.name, c.total_hours,
+         (array_agg(c.short_name ORDER BY c.start_date DESC NULLS LAST, c.created_at DESC))[1] AS short_name,
+         bool_and(c.is_sample) AS is_sample,
+         min(c.created_at) AS first_at
+  FROM courses c
+  WHERE c.program_id IS NULL
+    AND NOT EXISTS (SELECT 1 FROM programs p WHERE p.id = 'P' || left(md5(c.name || '|' || c.total_hours::text), 12))
+  GROUP BY c.name, c.total_hours
+), base AS (
+  SELECT coalesce(max(substring(code FROM '^P-([0-9]+)$')::int), 0) AS n FROM programs
+)
+INSERT INTO programs (id, code, business, name, short_name, total_hours, unit_price, is_sample)
+SELECT 'P' || left(md5(g.name || '|' || g.total_hours::text), 12),
+       'P-' || lpad((base.n + row_number() OVER (ORDER BY g.first_at, g.name))::text, 3, '0'),
+       '기타', g.name, g.short_name, g.total_hours, NULL, g.is_sample
+FROM grp g CROSS JOIN base
+ON CONFLICT (id) DO NOTHING;
+
+UPDATE courses c
+SET program_id = p.id
+FROM programs p
+WHERE c.program_id IS NULL
+  AND p.id = 'P' || left(md5(c.name || '|' || c.total_hours::text), 12);
+
+-- 5) 과정 관리(배정)의 수강생 수: 훈련비 = 단가 × 시간 × 수강생
+ALTER TABLE courses ADD COLUMN IF NOT EXISTS trainees integer;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'courses_trainees_check') THEN
+    ALTER TABLE courses ADD CONSTRAINT courses_trainees_check CHECK (trainees IS NULL OR trainees >= 0);
+  END IF;
+END $$;
+
+-- 화면에 바뀐 내용이 바로 보이도록 변경 번호를 올립니다
+UPDATE app_meta SET revision = revision + 1, updated_at = now() WHERE id = 1;
+
+COMMIT;
+
+-- 확인: '연결 안 된 배정'이 0이고 '수강생 열'이 있음이면 끝입니다
+SELECT (SELECT count(*) FROM programs) AS "과정 정보",
+       (SELECT count(*) FROM courses) AS "배정",
+       (SELECT count(*) FROM courses WHERE program_id IS NULL) AS "연결 안 된 배정",
+       CASE WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'courses' AND column_name = 'trainees') THEN '있음' ELSE '없음' END AS "수강생 열";
