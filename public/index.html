@@ -71,7 +71,9 @@ main{flex:1;min-height:0;position:relative}
 .pane{position:absolute;inset:0;display:none}
 .pane.on{display:flex;flex-direction:column}
 .pane.sc.on{display:block;overflow:auto}
-.in{max-width:1240px;margin:0 auto;padding:22px max(16px,2vw) 56px}
+.in{max-width:calc(1240px + 2 * max(16px,2vw));margin:0 auto;padding:22px max(16px,2vw) 56px}
+.btn.cpy{color:var(--ink)}.btn.cpy svg{display:block}
+.hrow{display:flex;align-items:center;gap:10px}.hrow>h2{flex:1}
 .bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px max(16px,2vw);border-bottom:1px solid var(--line);flex:none}
 .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .grp.end{margin-left:auto}
@@ -260,11 +262,13 @@ dialog::backdrop{background:rgba(8,12,28,.5)}
 #ask:has(.feet){width:min(780px,calc(100vw - 24px))}
 .feet{font-size:14px;margin-top:4px}.feet td,.feet th{padding:7px 8px}
 .feet tr.ft td{border-top:2px solid var(--line2);border-bottom:0}
+.fhd{display:flex;align-items:center;gap:8px;margin:0 0 6px}.fhd .fsum{flex:1;margin:0}
 .fsum{margin:0 0 6px;font-size:14px;color:var(--mut)}.fsum b{color:var(--ink);font-size:17px}
 #e-fee .hint{margin:8px 0 0}
 .tb td .lnk{font-size:14px;font-weight:600;padding:0;white-space:nowrap}
 .feet th.num{text-align:right}
-#ctb td:nth-child(2){min-width:200px}
+#ctb td:nth-child(2){min-width:180px}
+#ctb td.exc{white-space:nowrap;font-size:13px;color:var(--mut);line-height:1.35}
 #ctb td:nth-child(7),#ctb td:nth-child(13) small{white-space:nowrap}
 #pdlg form{display:flex;flex-direction:column}
 #pdlg .pb{padding:18px 20px}
@@ -363,10 +367,10 @@ table.tb{font-size:14px}
   </div>
   <nav class="tabs" aria-label="화면">
     <a href="#board" data-t="board">강의장 현황표</a>
-    <a href="#programs" data-t="programs">과정 정보</a>
     <a href="#courses" data-t="courses">과정 관리</a>
-    <a href="#rooms" data-t="rooms">강의장 정보</a>
     <a href="#draft" data-t="draft">임시 편성·비교</a>
+    <a href="#programs" data-t="programs">과정 정보</a>
+    <a href="#rooms" data-t="rooms">강의장 정보</a>
     <a href="#setup" data-t="setup">공휴일·백업</a>
   </nav>
 </header>
@@ -392,7 +396,7 @@ table.tb{font-size:14px}
       </div>
       <div class="grp end">
         <button class="btn" id="bUndo">되돌리기</button>
-        <button class="btn" id="bCopy" title="엑셀에 붙여넣을 수 있게 복사">표 복사</button>
+        <button type="button" class="btn ic cpy" id="bCopy" title="현황표 복사 · 엑셀에 붙여넣기" aria-label="현황표 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
         <button class="btn dlo" id="bXlsx">엑셀 저장</button>
         <button class="btn pri" id="bNew">+ 과정 배정</button>
       </div>
@@ -419,12 +423,13 @@ table.tb{font-size:14px}
   <section class="pane sc" id="p-programs" aria-label="과정 정보">
     <div class="in">
       <h2>과정 정보</h2>
-      <p class="lead">운영하는 과정의 기본 정보(사업명, 과정명, 현황표용 이름, 총시간, 단가)를 등록합니다. 과정마다 고유 코드가 붙고, ‘과정 관리’에서 이 과정을 회차별로 강의장에 배정합니다.</p>
+      <p class="lead">운영하는 과정의 기본 정보(사업명, 과정명, 현황표용 이름, 훈련시간, 단가)를 등록합니다. 과정마다 고유 코드가 붙고, ‘과정 관리’에서 이 과정을 회차별로 강의장에 배정합니다.</p>
       <div class="row">
         <input id="pq" type="search" placeholder="과정명·현황표용·코드 검색" aria-label="과정 정보 검색" style="flex:1 1 220px;max-width:340px">
         <select id="pbf" aria-label="사업명 필터"></select>
         <span class="muted" id="pcount"></span>
         <span class="sp"></span>
+        <button type="button" class="btn ic cpy" id="pCopy" title="과정 정보 목록 복사 · 엑셀에 붙여넣기" aria-label="과정 정보 목록 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
         <button class="btn pri" id="pNew">+ 과정 정보 추가</button>
       </div>
       <div class="scroll">
@@ -439,7 +444,7 @@ table.tb{font-size:14px}
   <section class="pane sc" id="p-courses" aria-label="과정 관리">
     <div class="in">
       <h2>과정 관리</h2>
-      <p class="lead">‘과정 정보’에 등록한 과정을 회차별로 강의장에 배정합니다. 강의장과 시작일을 정하면 종료일과 훈련일은 총시간·1일 훈련시간·휴강일로 자동 계산됩니다. 항목 이름 옆 화살표로 정렬하고, 왼쪽 손잡이를 끌어 순서를 직접 바꿀 수 있습니다. 정렬·순서와 색상 테마는 이 기기에만 저장됩니다.</p>
+      <p class="lead">‘과정 정보’에 등록한 과정을 회차별로 강의장에 배정합니다. 강의장과 시작일을 정하면 종료일과 훈련일은 과정 정보의 훈련시간과 1일 훈련시간·휴강일로 자동 계산됩니다. 항목 이름 옆 화살표로 정렬하고, 왼쪽 손잡이를 끌어 순서를 직접 바꿀 수 있습니다. 정렬·순서와 색상 테마는 이 기기에만 저장됩니다.</p>
       <div class="row">
         <input id="cq" type="search" placeholder="과정명·현황표용·회차 검색" aria-label="과정 검색" style="flex:1 1 220px;max-width:340px">
         <select id="cbz" aria-label="사업명 필터"></select>
@@ -450,6 +455,7 @@ table.tb{font-size:14px}
         <select id="csel" class="msort" aria-label="정렬"></select>
         <span class="muted" id="ccount"></span>
         <span class="sp"></span>
+        <button type="button" class="btn ic cpy" id="cCopy" title="과정 관리 목록 복사 · 엑셀에 붙여넣기" aria-label="과정 관리 목록 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
         <button class="btn pri" id="cNew">+ 과정 배정</button>
       </div>
       <div class="scroll">
@@ -463,7 +469,7 @@ table.tb{font-size:14px}
 
   <section class="pane sc" id="p-draft" aria-label="임시 편성">
     <div class="in">
-      <h2>운영 강의장과 비교</h2>
+      <div class="hrow"><h2>운영 강의장과 비교</h2><button type="button" class="btn ic cpy" id="mCopy" title="비교표 복사 · 엑셀에 붙여넣기" aria-label="비교표 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></div>
       <p class="lead">임시 강의장에 올린 과정이 운영 강의장 각각에서 겹치는지 보여 줍니다. 칸을 누르면 그 강의장으로 확정 배정하며, 겹칠 때는 겹치지 않는 가장 빠른 시작일도 제안합니다.</p>
       <div class="mxw scroll" id="mx"></div>
       <h2>임시 강의장</h2>
@@ -476,7 +482,7 @@ table.tb{font-size:14px}
     <div class="in">
       <div class="rhd">
         <div><h2>강의장 정보</h2><p class="lead">강의장 이름·정원·면적·호실을 관리합니다. 이 순서대로 현황표 열이 놓이고, 추가한 강의장은 현황표와 비교표에 바로 열이 생깁니다.</p></div>
-        <div class="rsum" id="rsum"></div>
+        <div class="hrow" style="gap:18px;align-items:flex-end"><div class="rsum" id="rsum"></div><button type="button" class="btn ic cpy" id="rCopy" title="강의장 목록 복사 · 엑셀에 붙여넣기" aria-label="강의장 목록 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></div>
       </div>
       <form class="radd" id="radd" novalidate>
         <label class="f">강의장 이름<input id="ra-name" placeholder="예: 7강의실" autocomplete="off"></label>
@@ -525,6 +531,7 @@ table.tb{font-size:14px}
           <span class="muted" id="hcount"></span>
           <span class="sp"></span>
           <button class="btn sm" id="hSeed">기본 목록 다시 넣기</button>
+          <button type="button" class="btn ic cpy" id="hCopy" title="공휴일 목록 복사 · 엑셀에 붙여넣기" aria-label="공휴일 목록 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
         </div>
         <div class="add" style="margin-bottom:10px">
           <input type="date" id="hD" aria-label="공휴일 날짜">
@@ -551,7 +558,7 @@ const THEMES={cobalt:'코발트',forest:'포레스트',violet:'바이올렛',cha
 const SORTS={name:'과정명',cohort:'회차',trainees:'수강생',daily:'1일',room:'강의장',start:'시작일',end:'종료일',status:'상태',fee:'훈련비'};
 // 과정 정보: 사업명과 단가 선택지
 const BIZ=['KDT','KND','KDC','일경험','기타'],PRICES=[9477,12100,14500,14580,18150,24500];
-const PSORTS={code:'코드',biz:'사업명',name:'과정명',total:'총시간',price:'단가',runs:'배정'};
+const PSORTS={code:'코드',biz:'사업명',name:'과정명',total:'훈련시간',price:'단가',runs:'배정'};
 const won=n=>n==null?'미정':Number(n).toLocaleString('ko-KR')+'원';
 const pad=n=>String(n).padStart(2,'0');
 const toN=s=>Math.round(Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/DAY);
@@ -905,23 +912,44 @@ function applyManual(shown){
   if(was)toast('직접 정한 순서로 바꿨습니다. 항목 이름 옆 화살표를 누르면 다시 정렬됩니다.');
 }
 let cdrag=null;
+function courseRows(){const q=$('#cq').value.trim().toLowerCase(),f=$('#cf').value,bz=$('#cbz').value;
+  return orderCourses(S.courses).map(c=>({c,r:SCH.get(c.id),s:status(c),p:progOf(c)})).filter(({c,s,p})=>(!q||(c.name+' '+c.short+' '+c.cohort+' '+c.memo+' '+(p?p.code+' '+p.biz:'')).toLowerCase().includes(q))&&(!bz||(p?p.biz:'')===bz)&&(f==='all'||(f==='run'&&s[0]==='운영 중')||(f==='real'&&c.mode!=='online'&&c.room&&!isT(c.room))||(f==='temp'&&c.mode!=='online'&&isT(c.room))||(f==='none'&&c.mode!=='online'&&!c.room)||(f==='online'&&c.mode==='online')||(f==='mix'&&kindOf(c)[0]==='병행')))}
 function renderCourses(){
   if(cdrag){cdrag.dirty=true;return}
   const q=$('#cq').value.trim().toLowerCase(),f=$('#cf').value,cs=S.view.csort;
   bizOpts('#cbz');const bz=$('#cbz').value;
-  const rows=orderCourses(S.courses).map(c=>({c,r:SCH.get(c.id),s:status(c),p:progOf(c)})).filter(({c,s,p})=>(!q||(c.name+' '+c.short+' '+c.cohort+' '+c.memo+' '+(p?p.code+' '+p.biz:'')).toLowerCase().includes(q))&&(!bz||(p?p.biz:'')===bz)&&(f==='all'||(f==='run'&&s[0]==='운영 중')||(f==='real'&&c.mode!=='online'&&c.room&&!isT(c.room))||(f==='temp'&&c.mode!=='online'&&isT(c.room))||(f==='none'&&c.mode!=='online'&&!c.room)||(f==='online'&&c.mode==='online')||(f==='mix'&&kindOf(c)[0]==='병행')));
+  const rows=courseRows();
   const th=(k,t,cl='')=>{const on=cs.k===k,dir=on?(cs.d>0?'up':'dn'):'';return `<th${cl?` class="${cl}"`:''}${on?` aria-sort="${cs.d>0?'ascending':'descending'}"`:''}><button type="button" class="sh ${dir}" data-sk="${k}" title="${t} ${on&&cs.d>0?'내림차순':'오름차순'}으로 정렬">${t}<span class="ar" aria-hidden="true"></span></button></th>`};
   $('#cth').innerHTML=`<tr><th aria-label="순서"></th>${th('name','과정명')}${th('cohort','회차')}<th>방식</th>${th('trainees','수강생','num')}${th('daily','1일','num')}${th('room','강의장')}${th('start','시작일')}${th('end','종료일')}<th class="num">훈련일</th><th>예외</th>${th('status','상태')}${th('fee','훈련비','num')}<th></th></tr>`;
-  $('#ctb').innerHTML=rows.length?rows.map(({c,r,s,p})=>`<tr data-c="${c.id}"><td class="hd"><button type="button" class="hdl" aria-label="순서 옮기기: ${esc(c.name)} (위·아래 화살표 키)" title="끌어서 순서 바꾸기"><i></i></button></td><td><div><b><span class="cd" style="--c:${c.color}"></span>${esc(c.name)}</b>${c.ex?'<span class="exm">예시</span>':''}${p?'':'<span class="exm">과정 정보 없음</span>'}<small>${p?`<span class="biz">${esc(p.biz)}</span>`:''}${esc(c.short)}${p?` · 총 ${fh(p.total)}시간`:''}</small></div></td><td>${esc(c.cohort)}</td><td><span class="pill ${kindOf(c)[1]}">${kindOf(c)[0]}</span></td><td class="num">${c.trainees!=null?c.trainees+'명':'—'}</td><td class="num">${fh(c.daily)}</td><td>${esc(placeOf(c))}</td><td class="nw">${r?dot(toS(r.start)):'—'}</td><td class="nw">${r?dot(toS(r.end)):'—'}</td><td class="num">${r?r.days.length+'일':'—'}</td><td class="nw">휴강 ${c.offs.length} · 특정일 ${c.ovs.length}</td><td><span class="pill ${s[1]}">${s[0]}</span></td><td class="num">${(f=>f.ok?`<button type="button" class="lnk" data-fee>${wonT(f.total)}</button><small>${f.biz} · ${f.rows.length}회 지급</small>`:`<span class="muted">${f.na?'—':esc(f.note)}</span>`)(feeOf(c,r))}</td><td class="act"><button class="btn sm" data-ed>편집</button><button class="btn sm" data-dup>복제</button><button class="btn sm dng" data-del>삭제</button></td></tr>`).join(''):`<tr><td colspan="14" class="emp">${S.courses.length?'조건에 맞는 과정이 없습니다.':S.programs.length?'배정된 과정이 없습니다. ‘과정 배정’으로 시작하세요.':'먼저 ‘과정 정보’에서 과정을 등록한 뒤 ‘과정 배정’을 누르세요.'}</td></tr>`;
+  $('#ctb').innerHTML=rows.length?rows.map(({c,r,s,p})=>`<tr data-c="${c.id}"><td class="hd"><button type="button" class="hdl" aria-label="순서 옮기기: ${esc(c.name)} (위·아래 화살표 키)" title="끌어서 순서 바꾸기"><i></i></button></td><td><div><b><span class="cd" style="--c:${c.color}"></span>${esc(c.name)}</b>${c.ex?'<span class="exm">예시</span>':''}${p?'':'<span class="exm">과정 정보 없음</span>'}<small>${p?`<span class="biz">${esc(p.biz)}</span>`:''}${esc(c.short)}${p?` · ${fh(p.total)}시간`:''}</small></div></td><td>${esc(c.cohort)}</td><td><span class="pill ${kindOf(c)[1]}">${kindOf(c)[0]}</span></td><td class="num">${c.trainees!=null?c.trainees+'명':'—'}</td><td class="num">${fh(c.daily)}</td><td>${esc(placeOf(c))}</td><td class="nw">${r?dot(toS(r.start)):'—'}</td><td class="nw">${r?dot(toS(r.end)):'—'}</td><td class="num">${r?r.days.length+'일':'—'}</td><td class="exc">${c.offs.length||c.ovs.length?`휴강 ${c.offs.length}<br>특정일 ${c.ovs.length}`:'—'}</td><td><span class="pill ${s[1]}">${s[0]}</span></td><td class="num">${(f=>f.ok?`<button type="button" class="lnk" data-fee>${wonT(f.total)}</button><small>${f.biz} · ${f.simple?'총액':f.rows.length+'회 지급'}</small>`:`<span class="muted">${f.na?'—':esc(f.note)}</span>`)(feeOf(c,r))}</td><td class="act"><button class="btn sm" data-ed>편집</button><button class="btn sm" data-dup>복제</button><button class="btn sm dng" data-del>삭제</button></td></tr>`).join(''):`<tr><td colspan="14" class="emp">${S.courses.length?'조건에 맞는 과정이 없습니다.':S.programs.length?'배정된 과정이 없습니다. ‘과정 배정’으로 시작하세요.':'먼저 ‘과정 정보’에서 과정을 등록한 뒤 ‘과정 배정’을 누르세요.'}</td></tr>`;
   $('#ccount').textContent=`${rows.length}개 / 전체 ${S.courses.length}개 · ${sortLabel()}`;
   $('#cMan').setAttribute('aria-pressed',String(cs.k==='manual'));
   $('#csel').innerHTML='<option value="manual">직접 정한 순서</option>'+Object.entries(SORTS).map(([k,t])=>`<option value="${k}:1">${t} ▲</option><option value="${k}:-1">${t} ▼</option>`).join('');
   $('#csel').value=cs.k==='manual'?'manual':cs.k+':'+cs.d;
 }
 
+/* ---------- 표 복사 (엑셀에 붙여넣기) ---------- */
+const ICOPY='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>';
+const isoD=/^\d{4}-\d{2}-\d{2}$/;
+// 표를 엑셀용으로 복사: HTML 표(칸 구조 유지)와 탭으로 나눈 글자를 함께 넣습니다
+async function copyAOA(rows,what){
+  const v=x=>x==null?'':x,tsv=rows.map(r=>r.map(x=>String(v(x)).replace(/[\t\r\n]+/g,' ')).join('\t')).join('\n');
+  const cell=x=>typeof x==='number'?`<td>${x}</td>`:`<td${v(x)!==''&&!isoD.test(String(x))?' class="t"':''}>${esc(String(v(x)))}</td>`;
+  const html=`<html><head><meta charset="utf-8"><style>.t{mso-number-format:"\\@"}</style></head><body><table border="1">${rows.map(r=>`<tr>${r.map(cell).join('')}</tr>`).join('')}</table></body></html>`;
+  try{if(window.ClipboardItem&&navigator.clipboard?.write){await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([tsv],{type:'text/plain'})})]);return toast(`${what} 복사했습니다 · 엑셀에 붙여넣으세요`)}}catch(e){}
+  copyText(tsv,what);
+}
+function coursesAOA(){return[['과정코드','사업명','과정명','현황표용','회차','방식','수강생','1일 훈련시간','훈련시간','강의장','시작일','종료일','훈련일','휴강일','특정일','상태','단가(원)','훈련비(원)','지급'],
+  ...courseRows().map(({c,r,s,p})=>{const f=feeOf(c,r);return[p?.code||'',p?.biz||'',c.name,c.short,c.cohort,kindOf(c)[0],c.trainees??'',c.daily,c.total,placeOf(c),r?toS(r.start):(c.start||''),r?toS(r.end):'',r?r.days.length:'',c.offs.length,c.ovs.length,s[0],p?.price??'',f.ok?f.total:'',f.ok?(f.simple?'총액':f.rows.length+'회'):f.note]})]}
+function programsAOA(){return[['코드','사업명','과정명','현황표용','훈련시간','단가(원)','배정 수'],...programRows().map(x=>[x.code,x.biz,x.name,x.short||x.name,x.total,x.price??'',runsOf(x.id).length])]}
+function roomsAOA(){return[['순서','강의장 이름','정원','면적(㎡)','호실','배정 과정'],...S.rooms.map((r,i)=>{const u=roomUse(r.id);return[i+1,r.name,r.cap===''?'':+r.cap,r.area===''?'':+r.area,r.ho,[u.run?`운영 중 ${u.run}`:'',u.plan?`예정 ${u.plan}`:'',u.end?`종료 ${u.end}`:''].filter(Boolean).join(' · ')||'없음']})]}
+function holidaysAOA(){return[['날짜','요일','이름'],...S.holidays.filter(h=>h.d.startsWith(hy)).sort((a,b)=>a.d<b.d?-1:1).map(h=>[h.d,WK[dow(toN(h.d))],h.n])]}
+function draftAOA(){const cs=cands().sort(byStart);return[['편성 과정','임시 강의장','시작일','종료일','훈련일',...S.rooms.map(r=>r.name)],...cs.map(c=>{const r=SCH.get(c.id);
+  return[lab(c),rname(c.room),r?toS(r.start):'',r?toS(r.end):'',r?r.days.length:'',...S.rooms.map(rm=>{if(!r)return'';const cl=clash(rm.id,r,c.id);if(!cl.length)return'가능';const f=fit(c,rm.id);return`${cl.length}일 겹침${f!=null?` (${md(f)} 시작이면 가능)`:''}`})]})]}
+
 /* ---------- 훈련비 ---------- */
 // 사업별 지급 규칙으로 배정마다 훈련비를 계산합니다. 금액은 원 미만 버림
-const FEE_BIZ=['KDT','KND','KDC'];
+const FEE_BIZ=['KDT','KND','KDC','일경험','기타'];
 const ymdOf=n=>{const d=new Date(n*DAY);return[d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate()]};
 const dayN=(y,m,d)=>Math.round(Date.UTC(y,m-1,d)/DAY);
 const mdays=(y,m)=>new Date(Date.UTC(y,m,0)).getUTCDate();
@@ -933,48 +961,62 @@ function unitEnd(s,k){const[y,m,d]=ymdOf(s),[ty,tm]=addMo(y,m,k);return d<=mdays
 function feeOf(c,r){
   const p=c&&c.pid?S.programs.find(x=>x.id===c.pid):null;if(r===undefined)r=SCH.get(c.id);
   if(!p)return{ok:false,note:'과정 정보 없음'};
-  if(!FEE_BIZ.includes(p.biz))return{ok:false,na:true,biz:p.biz,price:p.price,note:`${p.biz} 사업은 훈련비를 계산하지 않습니다`};
+  if(!FEE_BIZ.includes(p.biz))return{ok:false,na:true,biz:p.biz,price:p.price,note:`${p.biz} 사업은 계산식이 없습니다`};
   const base={biz:p.biz,price:p.price,n:c.trainees};
   if(p.price==null)return{...base,ok:false,note:'단가 미정'};
   if(!(c.trainees>0))return{...base,ok:false,note:'수강생 미입력'};
+  // 일경험: 단가 × 수강생, 기타: 단가 × 수강생 × 훈련시간. 총 훈련비만 계산합니다
+  if(p.biz==='일경험'||p.biz==='기타'){const h=p.biz==='기타'?p.total:null,total=Math.floor(p.price*c.trainees*(h??1)+1e-6);return{...base,ok:true,simple:true,h,hours:h,total,rows:[{label:'총액',amount:total}]}}
   if(!r)return{...base,ok:false,note:'일정 미정'};
-  const amt=h=>Math.floor(h*p.price*c.trainees),[sy,sm,sd]=ymdOf(r.start),[ey,em]=ymdOf(r.end),rows=[];
+  // 원 단위까지 계산하고 소수점 아래만 버립니다
+  const amt=h=>Math.floor(h*p.price*c.trainees+1e-6),[sy,sm,sd]=ymdOf(r.start),[ey,em]=ymdOf(r.end),rows=[];
   if(p.biz==='KDT'){
     // 단위기간마다 그 기간의 수업시간(특정일 시간 반영) × 단가 × 수강생. 시작일이 14일 이전이면 단위기간 종료월, 15일 이후면 그 익월 지급
     for(let k=1,a=r.start;a<=r.end&&k<400;k++){const ne=unitEnd(r.start,k),e=Math.min(ne,r.end),ds=r.days.filter(d=>d.n>=a&&d.n<=e),h=ds.reduce((x,d)=>x+d.h,0),[py,pm]=ymdOf(e);
       rows.push({label:`${k}단위기간`,from:a,to:e,days:ds.length,h,amount:amt(h),pay:addMo(py,pm,sd<=14?0:1)});a=ne+1}
   }else if(p.biz==='KND'){
-    // 총 훈련비의 70%: 개강일이 15일 이전이면 개강월 익익월(16일 이후는 한 달 뒤로 가정), 30%: 종료월 익월
-    const all=amt(r.total),a70=Math.floor(all*0.7);
-    rows.push({label:'1차 70%',from:r.start,to:r.end,days:r.days.length,h:r.total,amount:a70,pay:addMo(sy,sm,sd<=15?2:3)});
-    rows.push({label:'2차 30%',from:r.start,to:r.end,days:r.days.length,h:r.total,amount:all-a70,pay:addMo(ey,em,1)});
+    // 총 훈련비의 50%(선지급): 개강일이 15일 이전이면 개강월 익익월(16일 이후는 한 달 뒤로 가정), 나머지 50%: 종료월 익월
+    const all=amt(r.total),a1=Math.floor(all*0.5);
+    rows.push({label:'1차 50%',from:r.start,to:r.end,days:r.days.length,h:r.total,amount:a1,pay:addMo(sy,sm,sd<=15?2:3)});
+    rows.push({label:'2차 50%',from:r.start,to:r.end,days:r.days.length,h:r.total,amount:all-a1,pay:addMo(ey,em,1)});
   }else rows.push({label:'전액',from:r.start,to:r.end,days:r.days.length,h:r.total,amount:amt(r.total),pay:addMo(ey,em,1)});
   return{...base,ok:true,rows,total:rows.reduce((x,y)=>x+y.amount,0),hours:r.total,sd};
 }
 function feeRule(f){
   if(f.biz==='KDT')return`단위기간(시작일부터 만 1개월)마다 그 기간의 수업시간 × 단가 × 수강생으로 계산합니다. 시작일이 ${f.sd}일이라 ${f.sd<=14?'단위기간이 끝나는 달':'단위기간이 끝나는 달의 다음 달'}에 지급됩니다`;
-  if(f.biz==='KND')return`총 훈련비(총시간 × 단가 × 수강생)의 70%는 ${f.sd<=15?'개강월의 익익월':'개강월의 3개월 뒤(16일 이후 개강, 가정)'}, 나머지 30%는 종료월의 익월에 지급됩니다`;
-  return'총시간 × 단가 × 수강생을 종료월의 익월에 지급합니다';
+  if(f.biz==='KND')return`총 훈련비(훈련시간 × 단가 × 수강생)의 50%는 ${f.sd<=15?'개강월의 익익월':'개강월의 3개월 뒤(16일 이후 개강, 가정)'}에 선지급되고, 나머지 50%는 종료월의 익월에 지급됩니다`;
+  if(f.biz==='일경험')return'단가 × 수강생으로 총 훈련비만 계산합니다';
+  if(f.biz==='기타')return'단가 × 수강생 × 훈련시간으로 총 훈련비만 계산합니다';
+  return'훈련시간 × 단가 × 수강생을 종료월의 익월에 지급합니다';
 }
-function feeHTML(f,compact){
+function feeHTML(f,compact,cid){
+  const cp=cid?`<button type="button" class="btn ic cpy" data-fcopy="${cid}" title="훈련비 내역 복사 · 엑셀에 붙여넣기" aria-label="훈련비 내역 복사 (엑셀에 붙여넣기)">${ICOPY}</button>`:'';
   const per=x=>compact?`${toS(x.from).slice(2).replace(/-/g,'.')} ~ ${toS(x.to).slice(2).replace(/-/g,'.')}`:`${dot(toS(x.from))} ~ ${dot(toS(x.to))}`;
   if(!f.ok)return`<p class="muted" style="margin:0">${esc(f.note)}${f.na&&f.price!=null?` · 단가 ${won(f.price)}는 저장만 해 둡니다`:''}</p>`;
-  return`<p class="fsum"><b>${wonT(f.total)}</b> · ${f.biz} · 단가 ${won(f.price)} × 수강생 ${f.n}명 × ${fh(f.hours)}시간</p>
+  if(f.simple)return`<div class="fhd"><p class="fsum"><b>${wonT(f.total)}</b> · ${f.biz} 총 훈련비</p>${cp}</div><p style="margin:0">단가 ${won(f.price)} × 수강생 ${f.n}명${f.h!=null?` × 훈련시간 ${fh(f.h)}시간`:''} = <b>${wonT(f.total)}</b></p><p class="hint">${feeRule(f)}. 원 미만은 버립니다.</p>`;
+  return`<div class="fhd"><p class="fsum"><b>${wonT(f.total)}</b> · ${f.biz} · 단가 ${won(f.price)} × 수강생 ${f.n}명 × ${fh(f.hours)}시간</p>${cp}</div>
   <div class="scroll"><table class="tb feet"><thead><tr><th>구분</th><th>기간</th>${compact?'':'<th class="num">훈련일</th>'}<th class="num">시간</th><th class="num">금액</th><th>지급 예정</th></tr></thead><tbody>${f.rows.map(x=>`<tr><td class="nw">${x.label}</td><td class="nw">${per(x)}</td>${compact?'':`<td class="num">${x.days}일</td>`}<td class="num">${fh(x.h)}</td><td class="num">${wonT(x.amount)}</td><td class="nw">${ymTxt(x.pay)}</td></tr>`).join('')}<tr class="ft"><td colspan="${compact?2:3}"><b>합계</b></td><td class="num">${f.biz==='KDT'?`<b>${fh(f.hours)}</b>`:''}</td><td class="num"><b>${wonT(f.total)}</b></td><td></td></tr></tbody></table></div>
   <p class="hint">${feeRule(f)}. 원 미만은 버립니다.</p>`;
 }
-function showFee(c){const f=feeOf(c);ask(`훈련비 · ${lab(c)}`,feeHTML(f),[{t:'닫기',v:null,p:1}])}
+function showFee(c){const f=feeOf(c);ask(`훈련비 · ${lab(c)}`,feeHTML(f,false,f.ok?c.id:''),[{t:'닫기',v:null,p:1}])}
+function feeAOA(c){const f=feeOf(c),head=[lab(c),f.biz||''];
+  if(!f.ok)return[head,[f.note]];
+  if(f.simple)return[head,['구분','단가(원)','수강생','훈련시간','금액(원)'],['총액',f.price,f.n,f.h??'',f.total]];
+  return[head,['구분','기간 시작','기간 끝','훈련일','시간','금액(원)','지급 예정월'],...f.rows.map(x=>[x.label,toS(x.from),toS(x.to),x.days,x.h,x.amount,ymTxt(x.pay)]),['합계','','','',f.biz==='KDT'?f.hours:'',f.total,'']]}
 
 /* ---------- 과정 정보 ---------- */
 function bizOpts(sel){const el=$(sel),v=el.value,all=[...new Set([...BIZ,...S.programs.map(x=>x.biz)])];el.innerHTML='<option value="">전체 사업</option>'+all.map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join('');el.value=all.includes(v)?v:''}
 const runsOf=pid=>S.courses.filter(c=>c.pid===pid);
+function programRows(){const q=$('#pq').value.trim().toLowerCase(),bz=$('#pbf').value,ps=S.view.psort;
+  const key=(x,k)=>k==='runs'?runsOf(x.id).length:k==='biz'?BIZ.indexOf(x.biz)<0?99:BIZ.indexOf(x.biz):x[k];
+  return S.programs.filter(x=>(!bz||x.biz===bz)&&(!q||(x.code+' '+x.name+' '+x.short+' '+x.biz).toLowerCase().includes(q))).sort((a,b)=>{const x=key(a,ps.k),y=key(b,ps.k);if((x==null)!==(y==null))return x==null?1:-1;
+    const v=x==null?0:typeof x==='string'?x.localeCompare(y,'ko',{numeric:true}):x-y;return ps.d*v||a.code.localeCompare(b.code,'ko',{numeric:true})})}
 function renderPrograms(){
   bizOpts('#pbf');const q=$('#pq').value.trim().toLowerCase(),bz=$('#pbf').value,ps=S.view.psort;
   const key=(x,k)=>k==='runs'?runsOf(x.id).length:k==='biz'?BIZ.indexOf(x.biz)<0?99:BIZ.indexOf(x.biz):x[k];
-  const rows=S.programs.filter(x=>(!bz||x.biz===bz)&&(!q||(x.code+' '+x.name+' '+x.short+' '+x.biz).toLowerCase().includes(q))).sort((a,b)=>{const x=key(a,ps.k),y=key(b,ps.k);if((x==null)!==(y==null))return x==null?1:-1;
-    const v=x==null?0:typeof x==='string'?x.localeCompare(y,'ko',{numeric:true}):x-y;return ps.d*v||a.code.localeCompare(b.code,'ko',{numeric:true})});
+  const rows=programRows();
   const th=(k,t,cl='')=>{const on=ps.k===k;return `<th${cl?` class="${cl}"`:''}${on?` aria-sort="${ps.d>0?'ascending':'descending'}"`:''}><button type="button" class="sh ${on?(ps.d>0?'up':'dn'):''}" data-pk="${k}">${t}<span class="ar" aria-hidden="true"></span></button></th>`};
-  $('#pth').innerHTML=`<tr>${th('code','코드')}${th('biz','사업명')}${th('name','과정명')}${th('total','총시간','num')}${th('price','단가','num')}${th('runs','배정','num')}<th></th></tr>`;
+  $('#pth').innerHTML=`<tr>${th('code','코드')}${th('biz','사업명')}${th('name','과정명')}${th('total','훈련시간','num')}${th('price','단가','num')}${th('runs','배정','num')}<th></th></tr>`;
   $('#ptb').innerHTML=rows.length?rows.map(x=>{const n=runsOf(x.id).length;return `<tr data-p="${x.id}"><td class="code">${esc(x.code)}</td><td><span class="biz">${esc(x.biz)}</span></td><td><div><b>${esc(x.name)}</b>${x.ex?'<span class="exm">예시</span>':''}<small>현황표용 ${esc(x.short||x.name)}</small></div></td><td class="num">${fh(x.total)}</td><td class="num">${won(x.price)}${x.price!=null&&!PRICES.includes(x.price)?'<small>직접 입력</small>':''}</td><td class="num">${n?n+'개':'—'}</td><td class="act"><button class="btn sm" data-padd>배정 추가</button><button class="btn sm" data-ped>수정</button><button class="btn sm dng" data-pdel>삭제</button></td></tr>`}).join('')
     :`<tr><td colspan="7" class="emp">${S.programs.length?'조건에 맞는 과정 정보가 없습니다.':'등록된 과정 정보가 없습니다. ‘과정 정보 추가’로 시작하세요.'}</td></tr>`;
   $('#pcount').textContent=`${rows.length}개 / 전체 ${S.programs.length}개`;
@@ -992,8 +1034,8 @@ function openProgram(id,done){
     <div class="f"><label for="p-price">단가</label><select id="p-price"><option value="">미정</option>${PRICES.map(v=>`<option value="${v}">${won(v)}</option>`).join('')}<option value="custom">기타 (직접 입력)</option></select><span class="u" id="p-pc-w" hidden><input id="p-pc" type="number" min="0" step="1" inputmode="numeric" placeholder="단가" aria-label="직접 입력한 단가"><i>원</i></span></div></div>
     <label class="f">과정명<input id="p-name" autocomplete="off"></label>
     <div class="r2"><label class="f"><span>현황표용 <small>현황표에 보이는 짧은 이름</small></span><input id="p-short" placeholder="비우면 과정명" autocomplete="off"></label>
-    <label class="f">총시간<span class="u"><input id="p-total" type="number" min="0" step="0.5" inputmode="decimal"><i>시간</i></span></label></div>
-    ${n?`<p class="hint">이 과정으로 배정된 일정 ${n}개가 있습니다. 과정명·현황표용·총시간을 바꾸면 그 일정에도 함께 적용되고, 총시간이 바뀌면 종료일이 다시 계산됩니다.</p>`:''}
+    <label class="f">훈련시간<span class="u"><input id="p-total" type="number" min="0" step="0.5" inputmode="decimal"><i>시간</i></span></label></div>
+    ${n?`<p class="hint">이 과정으로 배정된 일정 ${n}개가 있습니다. 과정명·현황표용·훈련시간을 바꾸면 그 일정에도 함께 적용되고, 훈련시간이 바뀌면 종료일이 다시 계산됩니다.</p>`:''}
   </div>
   <div class="ef">${x?'<button type="button" class="btn dng" id="p-del">삭제</button>':''}<span class="sp"></span><span class="err" id="p-err"></span><button type="button" class="btn" data-pclose>취소</button><button type="submit" class="btn pri">저장</button></div>
   </form>`;
@@ -1006,7 +1048,7 @@ function saveProgram(){
   if(pv==='custom'&&!(pc!==''&&Number.isInteger(+pc)&&+pc>=0&&+pc<=10000000)){$('#p-pc').focus();return pErr('단가를 원 단위 정수로 입력하세요')}
   const v={biz:$('#p-biz').value||'기타',price:pv==='custom'?+pc:pv===''?null:+pv,name:$('#p-name').value.trim(),short:$('#p-short').value.trim(),total:parseFloat($('#p-total').value)||0};
   if(!v.name){$('#p-name').focus();return pErr('과정명을 입력하세요')}
-  if(!(v.total>0)){$('#p-total').focus();return pErr('총시간을 입력하세요')}
+  if(!(v.total>0)){$('#p-total').focus();return pErr('훈련시간을 입력하세요')}
   const same=S.programs.find(y=>y.id!==PE.id&&y.biz===v.biz&&y.name.trim()===v.name);
   if(same){$('#p-name').focus();return pErr(`같은 사업의 같은 과정명이 이미 있습니다 (${same.code})`)}
   if(!canEdit())return;
@@ -1122,7 +1164,7 @@ function openEditor(id,preset,copy){
       <div class="f">교육 방식<div class="seg" role="radiogroup" aria-label="교육 방식"><label><input type="radio" name="f-mode" value="face"><span>대면</span></label><label><input type="radio" name="f-mode" value="online"><span>비대면</span></label></div></div>
       <div class="r2"><label class="f" id="f-room-w">강의장<select id="f-room">${roomOpts}</select></label><div class="f" id="f-room-on" hidden>강의장<span class="onbox">비대면 · 강의장 없음</span></div><label class="f">시작일<input id="f-start" type="date"></label></div>
       <p class="hint" id="f-mode-h"></p>
-      <p class="hint">평일 기준으로 공휴일과 휴강일을 빼고 과정 정보의 총시간이 채워지는 날을 종료일로 계산합니다.</p>
+      <p class="hint">평일 기준으로 공휴일과 휴강일을 빼고 과정 정보의 훈련시간이 채워지는 날을 종료일로 계산합니다.</p>
     </fieldset>
     <label class="f">메모<textarea id="f-memo" rows="2"></textarea></label>
   </div><div>
@@ -1159,8 +1201,8 @@ function fillPid(){
 }
 function paintProgram(){
   const x=S.programs.find(y=>y.id===E.pid);
-  $('#f-pinfo').innerHTML=x?`<span>코드 <b>${esc(x.code)}</b></span><span>사업 <b>${esc(x.biz)}</b></span><span>현황표 <b>${esc(x.short||x.name)}</b></span><span>총 <b>${fh(x.total)}</b>시간</span><span>단가 <b>${won(x.price)}</b></span>`
-    :`<span>${S.programs.length?'과정을 고르면 총시간과 현황표용 이름을 불러옵니다.':'‘과정 정보 추가’로 과정을 먼저 등록하세요.'}</span>`;
+  $('#f-pinfo').innerHTML=x?`<span>코드 <b>${esc(x.code)}</b></span><span>사업 <b>${esc(x.biz)}</b></span><span>현황표 <b>${esc(x.short||x.name)}</b></span><span>훈련시간 <b>${fh(x.total)}</b>시간</span><span>단가 <b>${won(x.price)}</b></span>`
+    :`<span>${S.programs.length?'과정을 고르면 훈련시간과 현황표용 이름을 불러옵니다.':'‘과정 정보 추가’로 과정을 먼저 등록하세요.'}</span>`;
   checkDup();
 }
 const nextCohort=(pid,skip)=>{const ns=S.courses.filter(c=>c.pid===pid&&c.id!==skip).map(c=>parseInt(c.cohort)).filter(n=>!isNaN(n));const n=ns.length?Math.max(...ns)+1:1;return n<=20?n+'회차':''};
@@ -1238,7 +1280,7 @@ async function saveE(){
   if(!canEdit())return;
   if(!E.pid){$('#f-pid').focus();return eErr('과정명을 고르세요. 목록에 없으면 ‘과정 정보 추가’를 누르세요.')}
   const dp=checkDup();if(dp){$('#f-cohort').focus();return eErr(`같은 과정의 ${E.cohort}이(가) 이미 있습니다`)}
-  if(!(E.total>0))return eErr('과정 정보의 총시간을 확인하세요');
+  if(!(E.total>0))return eErr('과정 정보의 훈련시간을 확인하세요');
   if(E.trainees!=null&&!(Number.isInteger(E.trainees)&&E.trainees>=0&&E.trainees<=10000)){$('#f-tr').focus();return eErr('수강생은 0~10000 사이의 정수로 넣으세요')}
   if(!(E.daily>0)||E.daily>24){$('#f-daily').focus();return eErr('1일 훈련시간은 0보다 크고 24 이하여야 합니다')}
   if(E.room&&!isDate(E.start)){$('#f-start').focus();return eErr('강의장에 배정하려면 시작일을 입력하세요')}
@@ -1305,9 +1347,9 @@ async function saveXlsx(){
   const hs=X.utils.aoa_to_sheet([['날짜','요일','이름'],...S.holidays.slice().sort((a,b)=>a.d<b.d?-1:1).map(h=>[h.d,WK[dow(toN(h.d))],h.n])]);
   const rs=X.utils.aoa_to_sheet([['순서','강의장 이름','정원','면적(㎡)','호실'],...S.rooms.map((r,i)=>[i+1,r.name,r.cap,r.area,r.ho])]);rs['!cols']=[{wch:6},{wch:16},{wch:8},{wch:10},{wch:10}];
   const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'강의장 현황');X.utils.book_append_sheet(wb,cs,'과정 목록');
-  const frows=[];for(const c of S.courses.slice().sort(byStart)){const f=feeOf(c),pr=progOf(c);if(f.ok)f.rows.forEach(x=>frows.push([c.name,c.cohort,f.biz,x.label,toS(x.from),toS(x.to),x.days,x.h,f.price,f.n,x.amount,ymTxt(x.pay)]));else frows.push([c.name,c.cohort,pr?pr.biz:'',f.note,'','','','',pr?.price??'',c.trainees??'','',''])}
+  const frows=[];for(const c of S.courses.slice().sort(byStart)){const f=feeOf(c),pr=progOf(c);if(f.ok)f.rows.forEach(x=>frows.push([c.name,c.cohort,f.biz,x.label,x.from!=null?toS(x.from):'',x.to!=null?toS(x.to):'',x.days??'',x.h??f.h??'',f.price,f.n,x.amount,x.pay?ymTxt(x.pay):'']));else frows.push([c.name,c.cohort,pr?pr.biz:'',f.note,'','','','',pr?.price??'',c.trainees??'','',''])}
   const fs=X.utils.aoa_to_sheet([['과정명','회차','사업명','구분','기간 시작','기간 끝','훈련일','시간','단가','수강생','금액(원)','지급 예정월'],...frows]);fs['!cols']=[{wch:34},{wch:8},{wch:8},{wch:14},{wch:11},{wch:11},{wch:7},{wch:7},{wch:9},{wch:7},{wch:14},{wch:10}];X.utils.book_append_sheet(wb,fs,'훈련비');
-  const ps=X.utils.aoa_to_sheet([['코드','사업명','과정명','현황표용','총시간','단가','배정 수'],...S.programs.map(x=>[x.code,x.biz,x.name,x.short,x.total,x.price??'',runsOf(x.id).length])]);ps['!cols']=[{wch:8},{wch:8},{wch:34},{wch:14},{wch:8},{wch:9},{wch:8}];X.utils.book_append_sheet(wb,ps,'과정 정보');X.utils.book_append_sheet(wb,rs,'강의장 정보');X.utils.book_append_sheet(wb,hs,'공휴일');
+  const ps=X.utils.aoa_to_sheet([['코드','사업명','과정명','현황표용','훈련시간','단가','배정 수'],...S.programs.map(x=>[x.code,x.biz,x.name,x.short,x.total,x.price??'',runsOf(x.id).length])]);ps['!cols']=[{wch:8},{wch:8},{wch:34},{wch:14},{wch:8},{wch:9},{wch:8}];X.utils.book_append_sheet(wb,ps,'과정 정보');X.utils.book_append_sheet(wb,rs,'강의장 정보');X.utils.book_append_sheet(wb,hs,'공휴일');
   const[ra,rb]=range();
   await saveFile(`강의장_사용현황_${toS(ra).slice(0,7)}~${toS(rb).slice(0,7)}.xlsx`,X.write(wb,{bookType:'xlsx',type:'array'}));
 }
@@ -1457,7 +1499,7 @@ async function boot(){
 addEventListener('beforeunload',e=>{if(MODE.pending||MODE.busy){e.preventDefault();e.returnValue=''}});
 
 /* ---------- routing / render ---------- */
-const TABS=['board','programs','courses','rooms','draft','setup'];let tab='board';
+const TABS=['board','courses','draft','programs','rooms','setup'];let tab='board';
 function render(){
   build();renderKpi();renderNote();
   $$('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
@@ -1494,7 +1536,13 @@ document.fonts?.ready?.then(()=>{if(tab==='board'){cacheRows();if(!userMoved)scr
 $('#grid').addEventListener('mouseover',e=>{const tr=e.target.closest('tbody tr[data-n]');if(tr===hovTr)return;hovTr?.classList.remove('hov');hovTr=tr;tr?.classList.add('hov')});
 $('#grid').addEventListener('mouseleave',()=>{hovTr?.classList.remove('hov');hovTr=null});$('#bUndo').onclick=undo;
 $('#bNew').onclick=$('#cNew').onclick=()=>openEditor();
-$('#bCopy').onclick=()=>copyText(boardAOA().rows.map(r=>r.map(x=>String(x).replace(/[\t\n]/g,' ')).join('\t')).join('\n'),'현황표를 엑셀에 붙여넣을 수 있게');
+$('#bCopy').onclick=()=>copyAOA(boardAOA().rows,'현황표를');
+$('#cCopy').onclick=()=>copyAOA(coursesAOA(),'과정 관리 목록을');
+$('#pCopy').onclick=()=>copyAOA(programsAOA(),'과정 정보 목록을');
+$('#mCopy').onclick=()=>{if(!cands().length)return toast('임시 강의장에 올린 과정이 없습니다');copyAOA(draftAOA(),'비교표를')};
+$('#rCopy').onclick=()=>copyAOA(roomsAOA(),'강의장 목록을');
+$('#hCopy').onclick=()=>copyAOA(holidaysAOA(),`${hy}년 공휴일을`);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fcopy]');if(!b)return;const c=S.courses.find(x=>x.id===b.dataset.fcopy);if(c)copyAOA(feeAOA(c),'훈련비 내역을')});
 $('#bXlsx').onclick=saveXlsx;
 $('#grid').addEventListener('pointerdown',e=>{const hd=e.target.closest('.rz');if(!hd)return;e.preventDefault();e.stopPropagation();RZ={k:hd.dataset.k,x:e.clientX,w:hd.parentElement.offsetWidth,hd};hd.classList.add('on');document.body.classList.add('rzing');try{hd.setPointerCapture(e.pointerId)}catch(x){}});
 $('#grid').addEventListener('pointermove',e=>{if(!RZ)return;const w=Math.max(RZ.k==='s1'?22:32,Math.min(800,Math.round(RZ.w+e.clientX-RZ.x)));if(!S.view.colW)S.view.colW={};S.view.colW[RZ.k]=w;colRules();updSticky()});
