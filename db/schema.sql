@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS courses (
   delivery     text NOT NULL DEFAULT 'face' CHECK (delivery IN ('face', 'online')),
   program_id   text REFERENCES programs(id) ON DELETE SET NULL,
   trainees     integer CHECK (trainees IS NULL OR trainees >= 0),
+  hidden       boolean NOT NULL DEFAULT false,
   created_at   timestamptz NOT NULL DEFAULT now(),
   updated_at   timestamptz NOT NULL DEFAULT now()
 );
@@ -99,6 +100,9 @@ END $$;
 ALTER TABLE courses ADD COLUMN IF NOT EXISTS program_id text REFERENCES programs(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS courses_program_idx ON courses (program_id);
 ALTER TABLE courses ADD COLUMN IF NOT EXISTS trainees integer CHECK (trainees IS NULL OR trainees >= 0);
+ALTER TABLE courses  ADD COLUMN IF NOT EXISTS hidden boolean NOT NULL DEFAULT false;
+ALTER TABLE programs ADD COLUMN IF NOT EXISTS hidden boolean NOT NULL DEFAULT false;
+ALTER TABLE rooms    ADD COLUMN IF NOT EXISTS hidden boolean NOT NULL DEFAULT false;
 -- 과정 정보와 연결되지 않은 기존 과정은 과정명·총시간이 같은 것끼리 과정 정보 하나로 묶어 연결합니다
 WITH grp AS (
   SELECT c.name, c.total_hours,
