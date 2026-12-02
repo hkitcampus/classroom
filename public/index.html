@@ -72,7 +72,11 @@ main{flex:1;min-height:0;position:relative}
 .pane.on{display:flex;flex-direction:column}
 .pane.sc.on{display:block;overflow:auto}
 .in{max-width:calc(1240px + 2 * max(16px,2vw));margin:0 auto;padding:22px max(16px,2vw) 56px}
-.btn.cpy{color:var(--ink)}.btn.cpy svg{display:block}
+.btn.cpy{color:var(--ink)}
+.btn.hidetg[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tb tr.hid:not(.edit)>td:not(.act){opacity:.5}
+.tb tr.hidrow>td{padding:8px;text-align:center;background:var(--zone)}
+.tb tr.hidrow .lnk{font-size:14px}.btn.cpy svg{display:block}
 .hrow{display:flex;align-items:center;gap:10px}.hrow>h2{flex:1}
 .bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px max(16px,2vw);border-bottom:1px solid var(--line);flex:none}
 .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -267,7 +271,9 @@ dialog::backdrop{background:rgba(8,12,28,.5)}
 #e-fee .hint{margin:8px 0 0}
 .tb td .lnk{font-size:14px;font-weight:600;padding:0;white-space:nowrap}
 .feet th.num{text-align:right}
-#ctb td:nth-child(2){min-width:180px}
+#ctb td:nth-child(2){min-width:170px}
+#ctb .act .btn.sm,#ptb .act .btn.sm,#rtb .act .btn.sm{padding:0 9px;margin-left:3px}
+#p-courses .tb th,#p-courses .tb td{padding-left:6px;padding-right:6px}
 #ctb td.exc{white-space:nowrap;font-size:13px;color:var(--mut);line-height:1.35}
 #ctb td:nth-child(7),#ctb td:nth-child(13) small{white-space:nowrap}
 #pdlg form{display:flex;flex-direction:column}
@@ -423,10 +429,11 @@ table.tb{font-size:14px}
   <section class="pane sc" id="p-programs" aria-label="과정 정보">
     <div class="in">
       <h2>과정 정보</h2>
-      <p class="lead">운영하는 과정의 기본 정보(사업명, 과정명, 현황표용 이름, 훈련시간, 단가)를 등록합니다. 과정마다 고유 코드가 붙고, ‘과정 관리’에서 이 과정을 회차별로 강의장에 배정합니다.</p>
+      <p class="lead">운영하는 과정의 기본 정보(사업명, 과정명, 현황표용 이름, 훈련시간, 단가)를 등록합니다. ‘과정 관리’에서 이 과정을 회차별로 강의장에 배정합니다. 왼쪽 손잡이를 끌어 순서를 바꿀 수 있고(이 기기에만 저장), 쓰지 않는 과정은 ‘감추기’로 목록에서 숨길 수 있습니다.</p>
       <div class="row">
-        <input id="pq" type="search" placeholder="과정명·현황표용·코드 검색" aria-label="과정 정보 검색" style="flex:1 1 220px;max-width:340px">
+        <input id="pq" type="search" placeholder="과정명·현황표용 검색" aria-label="과정 정보 검색" style="flex:1 1 220px;max-width:340px">
         <select id="pbf" aria-label="사업명 필터"></select>
+        <button class="btn sm" id="pMan" aria-pressed="false" title="손잡이를 끌어 정한 순서로 봅니다">직접 정한 순서</button>
         <span class="muted" id="pcount"></span>
         <span class="sp"></span>
         <button type="button" class="btn ic cpy" id="pCopy" title="과정 정보 목록 복사 · 엑셀에 붙여넣기" aria-label="과정 정보 목록 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
@@ -444,7 +451,7 @@ table.tb{font-size:14px}
   <section class="pane sc" id="p-courses" aria-label="과정 관리">
     <div class="in">
       <h2>과정 관리</h2>
-      <p class="lead">‘과정 정보’에 등록한 과정을 회차별로 강의장에 배정합니다. 강의장과 시작일을 정하면 종료일과 훈련일은 과정 정보의 훈련시간과 1일 훈련시간·휴강일로 자동 계산됩니다. 항목 이름 옆 화살표로 정렬하고, 왼쪽 손잡이를 끌어 순서를 직접 바꿀 수 있습니다. 정렬·순서와 색상 테마는 이 기기에만 저장됩니다.</p>
+      <p class="lead">‘과정 정보’에 등록한 과정을 회차별로 강의장에 배정합니다. 강의장과 시작일을 정하면 종료일과 훈련일은 과정 정보의 훈련시간과 1일 훈련시간·휴강일로 자동 계산됩니다. 항목 이름 옆 화살표로 정렬하고, 왼쪽 손잡이를 끌어 순서를 직접 바꿀 수 있습니다. 정렬·순서와 색상 테마는 이 기기에만 저장됩니다. 끝난 과정 등은 ‘감추기’로 목록에서 숨기고, 목록 끝 ‘펼치기’로 다시 볼 수 있습니다.</p>
       <div class="row">
         <input id="cq" type="search" placeholder="과정명·현황표용·회차 검색" aria-label="과정 검색" style="flex:1 1 220px;max-width:340px">
         <select id="cbz" aria-label="사업명 필터"></select>
@@ -481,7 +488,7 @@ table.tb{font-size:14px}
   <section class="pane sc" id="p-rooms" aria-label="강의장 정보">
     <div class="in">
       <div class="rhd">
-        <div><h2>강의장 정보</h2><p class="lead">강의장 이름·정원·면적·호실을 관리합니다. 이 순서대로 현황표 열이 놓이고, 추가한 강의장은 현황표와 비교표에 바로 열이 생깁니다.</p></div>
+        <div><h2>강의장 정보</h2><p class="lead">강의장 이름·정원·면적·호실을 관리합니다. 이 순서대로 현황표 열이 놓이고, 추가한 강의장은 현황표와 비교표에 바로 열이 생깁니다. 쓰지 않는 강의장은 ‘감추기’로 이 목록에서만 숨길 수 있습니다.</p></div>
         <div class="hrow" style="gap:18px;align-items:flex-end"><div class="rsum" id="rsum"></div><button type="button" class="btn ic cpy" id="rCopy" title="강의장 목록 복사 · 엑셀에 붙여넣기" aria-label="강의장 목록 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></div>
       </div>
       <form class="radd" id="radd" novalidate>
@@ -558,7 +565,7 @@ const THEMES={cobalt:'코발트',forest:'포레스트',violet:'바이올렛',cha
 const SORTS={name:'과정명',cohort:'회차',trainees:'수강생',daily:'1일',room:'강의장',start:'시작일',end:'종료일',status:'상태',fee:'훈련비'};
 // 과정 정보: 사업명과 단가 선택지
 const BIZ=['KDT','KND','KDC','일경험','기타'],PRICES=[9477,12100,14500,14580,18150,24500];
-const PSORTS={code:'코드',biz:'사업명',name:'과정명',total:'훈련시간',price:'단가',runs:'배정'};
+const PSORTS={biz:'사업명',name:'과정명',total:'훈련시간',price:'단가',runs:'배정'};
 const won=n=>n==null?'미정':Number(n).toLocaleString('ko-KR')+'원';
 const pad=n=>String(n).padStart(2,'0');
 const toN=s=>Math.round(Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/DAY);
@@ -615,11 +622,11 @@ function fresh(withSample){
     temps:[{id:'T1',name:'임시 A'},{id:'T2',name:'임시 B'}],
     programs,courses,
     holidays:HSEED.map(h=>({...h})),
-    view:{from:todayS.slice(0,7),months:0,temp:true,hideWe:false,cum:false,unused:false,colW:{},theme:'',csort:{k:'start',d:1},corder:[],psort:{k:'code',d:1}}};
+    view:{from:todayS.slice(0,7),months:0,temp:true,hideWe:false,cum:false,unused:false,colW:{},theme:'',csort:{k:'start',d:1},corder:[],psort:{k:'manual',d:1},porder:[]}};
 }
 function roomsOf(o){
   const list=Array.isArray(o.rooms)?o.rooms.filter(r=>r&&/^R[0-9A-Za-z_-]{1,39}$/.test(r.id)):null;
-  if(list&&(+o.v||1)>=2)return list.map(r=>({id:r.id,name:String(r.name||r.id),cap:num(r.cap),area:num(r.area),ho:String(r.ho||'')}));
+  if(list&&(+o.v||1)>=2)return list.map(r=>({id:r.id,name:String(r.name||r.id),cap:num(r.cap),area:num(r.area),ho:String(r.ho||''),hidden:!!r.hidden}));
   if(!list)return RSEED.map(r=>({...r}));
   return RSEED.map(sd=>{const r=list.find(x=>x.id===sd.id);if(!r||(/^\d강의장$/.test(r.name||'')&&!r.loc&&!r.cap))return{...sd};return{id:sd.id,name:String(r.name),cap:num(r.cap)===''?sd.cap:num(r.cap),area:sd.area,ho:String(r.loc||sd.ho)}});
 }
@@ -628,13 +635,13 @@ function norm(o){
   const s={v:4,
     rooms:roomsOf(o),
     temps:(o.temps||[]).filter(t=>t&&isT(t.id)).map(t=>({id:String(t.id),name:String(t.name||'임시')})),
-    programs:(o.programs||[]).filter(x=>x&&x.id).map(x=>({id:String(x.id),code:String(x.code||''),biz:String(x.biz||'').trim()||'기타',name:String(x.name||''),short:String(x.short||''),total:+x.total||0,price:x.price===null||x.price===''||x.price===undefined||!isFinite(+x.price)?null:Math.round(+x.price),ex:!!x.ex})),
-    courses:(o.courses||[]).filter(c=>c&&c.id).map(c=>({id:String(c.id),pid:typeof c.pid==='string'?c.pid:'',trainees:c.trainees==null||c.trainees===''||!isFinite(+c.trainees)?null:Math.max(0,Math.round(+c.trainees)),name:String(c.name||''),short:String(c.short||''),cohort:String(c.cohort||''),total:+c.total||0,daily:+c.daily||0,color:okColor(c.color),room:typeof c.room==='string'?c.room:'',start:isDate(c.start)?c.start:'',
+    programs:(o.programs||[]).filter(x=>x&&x.id).map(x=>({id:String(x.id),hidden:!!x.hidden,code:String(x.code||''),biz:String(x.biz||'').trim()||'기타',name:String(x.name||''),short:String(x.short||''),total:+x.total||0,price:x.price===null||x.price===''||x.price===undefined||!isFinite(+x.price)?null:Math.round(+x.price),ex:!!x.ex})),
+    courses:(o.courses||[]).filter(c=>c&&c.id).map(c=>({id:String(c.id),hidden:!!c.hidden,pid:typeof c.pid==='string'?c.pid:'',trainees:c.trainees==null||c.trainees===''||!isFinite(+c.trainees)?null:Math.max(0,Math.round(+c.trainees)),name:String(c.name||''),short:String(c.short||''),cohort:String(c.cohort||''),total:+c.total||0,daily:+c.daily||0,color:okColor(c.color),room:typeof c.room==='string'?c.room:'',start:isDate(c.start)?c.start:'',
       offs:(c.offs||[]).filter(x=>x&&isDate(x.d)).map(x=>({d:x.d,m:String(x.m||'')})),
       ovs:(c.ovs||[]).filter(x=>x&&isDate(x.d)).map(x=>({d:x.d,h:x.h===null||x.h===''||x.h===undefined?null:Math.max(0,+x.h||0),m:String(x.m||''),mode:x.mode==='online'?'online':'face'})),
       memo:String(c.memo||''),ex:!!c.ex,mode:c.mode==='online'?'online':'face'})),
     holidays:(o.holidays||[]).filter(h=>h&&isDate(h.d)).map(h=>({d:h.d,n:String(h.n||'휴일')})),
-    view:Object.assign({from:todayS.slice(0,7),months:0,temp:true,hideWe:false,cum:false,unused:false,colW:{},theme:'',csort:{k:'start',d:1},corder:[],psort:{k:'code',d:1}},o.view||{})};
+    view:Object.assign({from:todayS.slice(0,7),months:0,temp:true,hideWe:false,cum:false,unused:false,colW:{},theme:'',csort:{k:'start',d:1},corder:[],psort:{k:'manual',d:1},porder:[]},o.view||{})};
   const ids=new Set([...s.rooms.map(r=>r.id),...s.temps.map(t=>t.id)]);
   s.courses.forEach(c=>{if(c.mode==='online'||(c.room&&!ids.has(c.room)))c.room=''});
   {const pids=new Set(s.programs.map(x=>x.id));s.courses.forEach(c=>{if(c.pid&&!pids.has(c.pid))c.pid=''})}
@@ -644,7 +651,8 @@ function norm(o){
   s.view.unused=!!s.view.unused;
   s.view.theme=THEMES[s.view.theme]?s.view.theme:'';
   {const cs=s.view.csort;s.view.csort=cs&&(SORTS[cs.k]||cs.k==='manual')?{k:cs.k,d:cs.d===-1?-1:1}:{k:'start',d:1}}
-  {const ps=s.view.psort;s.view.psort=ps&&PSORTS[ps.k]?{k:ps.k,d:ps.d===-1?-1:1}:{k:'code',d:1}}
+  {const ps=s.view.psort;s.view.psort=ps&&(PSORTS[ps.k]||ps.k==='manual')?{k:ps.k,d:ps.d===-1?-1:1}:{k:'manual',d:1}}
+  s.view.porder=Array.isArray(s.view.porder)?[...new Set(s.view.porder.filter(x=>typeof x==='string'&&x.length<80))].slice(0,3000):[];
   s.view.corder=Array.isArray(s.view.corder)?[...new Set(s.view.corder.filter(x=>typeof x==='string'&&x.length<80))].slice(0,3000):[];
   if((+o.v||1)<4){const have=new Set(s.holidays.map(h=>h.d));HSEED.filter(h=>h.d>='2029'&&!have.has(h.d)).forEach(h=>s.holidays.push({...h}))}
   s.view.months=(+o.v||1)<3?0:Math.min(24,Math.max(0,Math.round(+s.view.months)||0));
@@ -911,18 +919,39 @@ function applyManual(shown){
   const was=S.view.csort.k!=='manual';S.view.corder=out;S.view.csort={k:'manual',d:1};save();renderCourses();
   if(was)toast('직접 정한 순서로 바꿨습니다. 항목 이름 옆 화살표를 누르면 다시 정렬됩니다.');
 }
-let cdrag=null;
+// 목록 감추기: 감춘 항목은 목록 끝 '펼치기'로 다시 볼 수 있습니다 (현황표·선택 목록에는 그대로 보임)
+const SHOWH={c:false,p:false,r:false};
+const hideBtn=(x,what)=>`<button type="button" class="btn sm hidetg" data-hide aria-pressed="${!!x.hidden}" title="${x.hidden?'끄면 목록에 다시 보입니다':'목록에서 감춥니다'}" aria-label="${esc(what)} 감추기">감추기</button>`;
+const hidRow=(n,key,what,cols)=>n?`<tr class="hidrow"><td colspan="${cols}"><button type="button" class="lnk" data-showhid="${key}" aria-expanded="${SHOWH[key]}">${SHOWH[key]?`숨긴 ${what} 접기 ▴`:`숨긴 ${what} ${n}개 펼치기 ▾`}</button></td></tr>`:'';
+function toggleHide(arr,id,name){const x=arr.find(y=>y.id===id);if(!x)return;const on=!x.hidden;commit(()=>{x.hidden=on},on?`${name(x)} · 감췄습니다. 목록 끝 ‘펼치기’에서 다시 볼 수 있습니다`:`${name(x)} · 목록에 다시 보입니다`)}
+// 손잡이로 순서 바꾸기 (과정 관리·과정 정보 공통)
+const DRAG={};
+function setupDrag(key,tbSel,paneSel,attr,apply,rerender){
+  const tb=$(tbSel),vis=()=>[...tb.rows].filter(r=>r.dataset[attr]&&!r.classList.contains('hid')),ids=()=>vis().map(r=>r.dataset[attr]);
+  const place=(d,y)=>{const rows=vis().filter(r=>r!==d.tr);for(const r of rows){const b=r.getBoundingClientRect();if(y<b.top+b.height/2){if(r.previousElementSibling!==d.tr)tb.insertBefore(d.tr,r);return}}const last=rows[rows.length-1];if(last&&last.nextElementSibling!==d.tr)last.after(d.tr)};
+  tb.addEventListener('keydown',e=>{const h=e.target.closest('.hdl');if(!h||!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
+    const list=ids(),id=h.closest('tr').dataset[attr],i=list.indexOf(id),j=i+(e.key==='ArrowUp'?-1:1);if(i<0||j<0||j>=list.length)return;
+    list.splice(i,1);list.splice(j,0,id);apply(list);tb.querySelector(`tr[data-${attr}="${id}"] .hdl`)?.focus()});
+  tb.addEventListener('pointerdown',e=>{const h=e.target.closest('.hdl');if(!h||e.button>0)return;e.preventDefault();
+    const tr=h.closest('tr');try{h.setPointerCapture(e.pointerId)}catch(x){}
+    const d=DRAG[key]={tr,before:ids().join(),y:e.clientY,vy:0,dirty:false};tr.classList.add('drg');document.body.classList.add('dragging');
+    const pane=$(paneSel),tick=()=>{if(DRAG[key]!==d)return;if(d.vy){pane.scrollTop+=d.vy;place(d,d.y)}requestAnimationFrame(tick)};requestAnimationFrame(tick)});
+  tb.addEventListener('pointermove',e=>{const d=DRAG[key];if(!d)return;d.y=e.clientY;place(d,e.clientY);const pr=$(paneSel).getBoundingClientRect();d.vy=e.clientY<pr.top+48?-10:e.clientY>pr.bottom-48?10:0});
+  const end=()=>{const d=DRAG[key];if(!d)return;DRAG[key]=null;d.tr.classList.remove('drg');document.body.classList.remove('dragging');const now=ids();if(now.join()!==d.before)apply(now);else if(d.dirty)rerender()};
+  tb.addEventListener('pointerup',end);tb.addEventListener('pointercancel',end);
+}
 function courseRows(){const q=$('#cq').value.trim().toLowerCase(),f=$('#cf').value,bz=$('#cbz').value;
   return orderCourses(S.courses).map(c=>({c,r:SCH.get(c.id),s:status(c),p:progOf(c)})).filter(({c,s,p})=>(!q||(c.name+' '+c.short+' '+c.cohort+' '+c.memo+' '+(p?p.code+' '+p.biz:'')).toLowerCase().includes(q))&&(!bz||(p?p.biz:'')===bz)&&(f==='all'||(f==='run'&&s[0]==='운영 중')||(f==='real'&&c.mode!=='online'&&c.room&&!isT(c.room))||(f==='temp'&&c.mode!=='online'&&isT(c.room))||(f==='none'&&c.mode!=='online'&&!c.room)||(f==='online'&&c.mode==='online')||(f==='mix'&&kindOf(c)[0]==='병행')))}
 function renderCourses(){
-  if(cdrag){cdrag.dirty=true;return}
+  if(DRAG.c){DRAG.c.dirty=true;return}
   const q=$('#cq').value.trim().toLowerCase(),f=$('#cf').value,cs=S.view.csort;
   bizOpts('#cbz');const bz=$('#cbz').value;
-  const rows=courseRows();
+  const all=courseRows(),rows=all.filter(o=>!o.c.hidden),hrows=all.filter(o=>o.c.hidden);
   const th=(k,t,cl='')=>{const on=cs.k===k,dir=on?(cs.d>0?'up':'dn'):'';return `<th${cl?` class="${cl}"`:''}${on?` aria-sort="${cs.d>0?'ascending':'descending'}"`:''}><button type="button" class="sh ${dir}" data-sk="${k}" title="${t} ${on&&cs.d>0?'내림차순':'오름차순'}으로 정렬">${t}<span class="ar" aria-hidden="true"></span></button></th>`};
   $('#cth').innerHTML=`<tr><th aria-label="순서"></th>${th('name','과정명')}${th('cohort','회차')}<th>방식</th>${th('trainees','수강생','num')}${th('daily','1일','num')}${th('room','강의장')}${th('start','시작일')}${th('end','종료일')}<th class="num">훈련일</th><th>예외</th>${th('status','상태')}${th('fee','훈련비','num')}<th></th></tr>`;
-  $('#ctb').innerHTML=rows.length?rows.map(({c,r,s,p})=>`<tr data-c="${c.id}"><td class="hd"><button type="button" class="hdl" aria-label="순서 옮기기: ${esc(c.name)} (위·아래 화살표 키)" title="끌어서 순서 바꾸기"><i></i></button></td><td><div><b><span class="cd" style="--c:${c.color}"></span>${esc(c.name)}</b>${c.ex?'<span class="exm">예시</span>':''}${p?'':'<span class="exm">과정 정보 없음</span>'}<small>${p?`<span class="biz">${esc(p.biz)}</span>`:''}${esc(c.short)}${p?` · ${fh(p.total)}시간`:''}</small></div></td><td>${esc(c.cohort)}</td><td><span class="pill ${kindOf(c)[1]}">${kindOf(c)[0]}</span></td><td class="num">${c.trainees!=null?c.trainees+'명':'—'}</td><td class="num">${fh(c.daily)}</td><td>${esc(placeOf(c))}</td><td class="nw">${r?dot(toS(r.start)):'—'}</td><td class="nw">${r?dot(toS(r.end)):'—'}</td><td class="num">${r?r.days.length+'일':'—'}</td><td class="exc">${c.offs.length||c.ovs.length?`휴강 ${c.offs.length}<br>특정일 ${c.ovs.length}`:'—'}</td><td><span class="pill ${s[1]}">${s[0]}</span></td><td class="num">${(f=>f.ok?`<button type="button" class="lnk" data-fee>${wonT(f.total)}</button><small>${f.biz} · ${f.simple?'총액':f.rows.length+'회 지급'}</small>`:`<span class="muted">${f.na?'—':esc(f.note)}</span>`)(feeOf(c,r))}</td><td class="act"><button class="btn sm" data-ed>편집</button><button class="btn sm" data-dup>복제</button><button class="btn sm dng" data-del>삭제</button></td></tr>`).join(''):`<tr><td colspan="14" class="emp">${S.courses.length?'조건에 맞는 과정이 없습니다.':S.programs.length?'배정된 과정이 없습니다. ‘과정 배정’으로 시작하세요.':'먼저 ‘과정 정보’에서 과정을 등록한 뒤 ‘과정 배정’을 누르세요.'}</td></tr>`;
-  $('#ccount').textContent=`${rows.length}개 / 전체 ${S.courses.length}개 · ${sortLabel()}`;
+  const ctr=({c,r,s,p})=>`<tr data-c="${c.id}"${c.hidden?' class="hid"':''}><td class="hd">${c.hidden?'':`<button type="button" class="hdl" aria-label="순서 옮기기: ${esc(c.name)} (위·아래 화살표 키)" title="끌어서 순서 바꾸기"><i></i></button>`}</td><td><div><b><span class="cd" style="--c:${c.color}"></span>${esc(c.name)}</b>${c.ex?'<span class="exm">예시</span>':''}${p?'':'<span class="exm">과정 정보 없음</span>'}<small>${p?`<span class="biz">${esc(p.biz)}</span>`:''}${esc(c.short)}${p?` · ${fh(p.total)}시간`:''}</small></div></td><td>${esc(c.cohort)}</td><td><span class="pill ${kindOf(c)[1]}">${kindOf(c)[0]}</span></td><td class="num">${c.trainees!=null?c.trainees+'명':'—'}</td><td class="num">${fh(c.daily)}</td><td>${esc(placeOf(c))}</td><td class="nw">${r?dot(toS(r.start)):'—'}</td><td class="nw">${r?dot(toS(r.end)):'—'}</td><td class="num">${r?r.days.length+'일':'—'}</td><td class="exc">${c.offs.length||c.ovs.length?`휴강 ${c.offs.length}<br>특정일 ${c.ovs.length}`:'—'}</td><td><span class="pill ${s[1]}">${s[0]}</span></td><td class="num">${(f=>f.ok?`<button type="button" class="lnk" data-fee>${wonT(f.total)}</button><small>${f.biz} · ${f.simple?'총액':f.rows.length+'회 지급'}</small>`:`<span class="muted">${f.na?'—':esc(f.note)}</span>`)(feeOf(c,r))}</td><td class="act"><button class="btn sm" data-ed>편집</button><button class="btn sm" data-dup>복제</button>${hideBtn(c,lab(c))}<button class="btn sm dng" data-del>삭제</button></td></tr>`;
+  $('#ctb').innerHTML=(rows.length?rows.map(ctr).join(''):`<tr><td colspan="14" class="emp">${S.courses.length?'조건에 맞는 과정이 없습니다.':S.programs.length?'배정된 과정이 없습니다. ‘과정 배정’으로 시작하세요.':'먼저 ‘과정 정보’에서 과정을 등록한 뒤 ‘과정 배정’을 누르세요.'}</td></tr>`)+hidRow(hrows.length,'c','과정',14)+(SHOWH.c?hrows.map(ctr).join(''):'');
+  $('#ccount').textContent=`${rows.length}개 / 전체 ${S.courses.length}개${hrows.length?` · 숨김 ${hrows.length}개`:''} · ${sortLabel()}`;
   $('#cMan').setAttribute('aria-pressed',String(cs.k==='manual'));
   $('#csel').innerHTML='<option value="manual">직접 정한 순서</option>'+Object.entries(SORTS).map(([k,t])=>`<option value="${k}:1">${t} ▲</option><option value="${k}:-1">${t} ▼</option>`).join('');
   $('#csel').value=cs.k==='manual'?'manual':cs.k+':'+cs.d;
@@ -939,10 +968,10 @@ async function copyAOA(rows,what){
   try{if(window.ClipboardItem&&navigator.clipboard?.write){await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([tsv],{type:'text/plain'})})]);return toast(`${what} 복사했습니다 · 엑셀에 붙여넣으세요`)}}catch(e){}
   copyText(tsv,what);
 }
-function coursesAOA(){return[['과정코드','사업명','과정명','현황표용','회차','방식','수강생','1일 훈련시간','훈련시간','강의장','시작일','종료일','훈련일','휴강일','특정일','상태','단가(원)','훈련비(원)','지급'],
-  ...courseRows().map(({c,r,s,p})=>{const f=feeOf(c,r);return[p?.code||'',p?.biz||'',c.name,c.short,c.cohort,kindOf(c)[0],c.trainees??'',c.daily,c.total,placeOf(c),r?toS(r.start):(c.start||''),r?toS(r.end):'',r?r.days.length:'',c.offs.length,c.ovs.length,s[0],p?.price??'',f.ok?f.total:'',f.ok?(f.simple?'총액':f.rows.length+'회'):f.note]})]}
-function programsAOA(){return[['코드','사업명','과정명','현황표용','훈련시간','단가(원)','배정 수'],...programRows().map(x=>[x.code,x.biz,x.name,x.short||x.name,x.total,x.price??'',runsOf(x.id).length])]}
-function roomsAOA(){return[['순서','강의장 이름','정원','면적(㎡)','호실','배정 과정'],...S.rooms.map((r,i)=>{const u=roomUse(r.id);return[i+1,r.name,r.cap===''?'':+r.cap,r.area===''?'':+r.area,r.ho,[u.run?`운영 중 ${u.run}`:'',u.plan?`예정 ${u.plan}`:'',u.end?`종료 ${u.end}`:''].filter(Boolean).join(' · ')||'없음']})]}
+function coursesAOA(){return[['사업명','과정명','현황표용','회차','방식','수강생','1일 훈련시간','훈련시간','강의장','시작일','종료일','훈련일','휴강일','특정일','상태','단가(원)','훈련비(원)','지급'],
+  ...courseRows().filter(o=>SHOWH.c||!o.c.hidden).map(({c,r,s,p})=>{const f=feeOf(c,r);return[p?.biz||'',c.name,c.short,c.cohort,kindOf(c)[0],c.trainees??'',c.daily,c.total,placeOf(c),r?toS(r.start):(c.start||''),r?toS(r.end):'',r?r.days.length:'',c.offs.length,c.ovs.length,s[0],p?.price??'',f.ok?f.total:'',f.ok?(f.simple?'총액':f.rows.length+'회'):f.note]})]}
+function programsAOA(){return[['사업명','과정명','현황표용','훈련시간','단가(원)','배정 수'],...programRows().filter(x=>SHOWH.p||!x.hidden).map(x=>[x.biz,x.name,x.short||x.name,x.total,x.price??'',runsOf(x.id).length])]}
+function roomsAOA(){return[['순서','강의장 이름','정원','면적(㎡)','호실','배정 과정'],...S.rooms.filter(r=>SHOWH.r||!r.hidden).map((r,i)=>{const u=roomUse(r.id);return[i+1,r.name,r.cap===''?'':+r.cap,r.area===''?'':+r.area,r.ho,[u.run?`운영 중 ${u.run}`:'',u.plan?`예정 ${u.plan}`:'',u.end?`종료 ${u.end}`:''].filter(Boolean).join(' · ')||'없음']})]}
 function holidaysAOA(){return[['날짜','요일','이름'],...S.holidays.filter(h=>h.d.startsWith(hy)).sort((a,b)=>a.d<b.d?-1:1).map(h=>[h.d,WK[dow(toN(h.d))],h.n])]}
 function draftAOA(){const cs=cands().sort(byStart);return[['편성 과정','임시 강의장','시작일','종료일','훈련일',...S.rooms.map(r=>r.name)],...cs.map(c=>{const r=SCH.get(c.id);
   return[lab(c),rname(c.room),r?toS(r.start):'',r?toS(r.end):'',r?r.days.length:'',...S.rooms.map(rm=>{if(!r)return'';const cl=clash(rm.id,r,c.id);if(!cl.length)return'가능';const f=fit(c,rm.id);return`${cl.length}일 겹침${f!=null?` (${md(f)} 시작이면 가능)`:''}`})]})]}
@@ -1007,19 +1036,32 @@ function feeAOA(c){const f=feeOf(c),head=[lab(c),f.biz||''];
 /* ---------- 과정 정보 ---------- */
 function bizOpts(sel){const el=$(sel),v=el.value,all=[...new Set([...BIZ,...S.programs.map(x=>x.biz)])];el.innerHTML='<option value="">전체 사업</option>'+all.map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join('');el.value=all.includes(v)?v:''}
 const runsOf=pid=>S.courses.filter(c=>c.pid===pid);
-function programRows(){const q=$('#pq').value.trim().toLowerCase(),bz=$('#pbf').value,ps=S.view.psort;
+function programRows(){const q=$('#pq').value.trim().toLowerCase(),bz=$('#pbf').value;
+  return orderPrograms(S.programs.filter(x=>(!bz||x.biz===bz)&&(!q||(x.name+' '+x.short+' '+x.biz).toLowerCase().includes(q))))}
+function orderPrograms(list){const ps=S.view.psort;
+  if(ps.k==='manual'){const pos=new Map(S.view.porder.map((id,i)=>[id,i]));return list.slice().sort((a,b)=>(pos.get(a.id)??1e6)-(pos.get(b.id)??1e6)||a.code.localeCompare(b.code,'ko',{numeric:true}))}
   const key=(x,k)=>k==='runs'?runsOf(x.id).length:k==='biz'?BIZ.indexOf(x.biz)<0?99:BIZ.indexOf(x.biz):x[k];
-  return S.programs.filter(x=>(!bz||x.biz===bz)&&(!q||(x.code+' '+x.name+' '+x.short+' '+x.biz).toLowerCase().includes(q))).sort((a,b)=>{const x=key(a,ps.k),y=key(b,ps.k);if((x==null)!==(y==null))return x==null?1:-1;
+  return list.slice().sort((a,b)=>{const x=key(a,ps.k),y=key(b,ps.k);if((x==null)!==(y==null))return x==null?1:-1;
     const v=x==null?0:typeof x==='string'?x.localeCompare(y,'ko',{numeric:true}):x-y;return ps.d*v||a.code.localeCompare(b.code,'ko',{numeric:true})})}
+const psortLabel=()=>{const{k,d}=S.view.psort;return k==='manual'?'직접 정한 순서':`${PSORTS[k]} ${d>0?'오름차순':'내림차순'}`};
+function setPSort(k,d){S.view.psort=k==='manual'?{k,d:1}:{k,d};if(k==='manual'&&!S.view.porder.length)S.view.porder=orderPrograms(S.programs).map(x=>x.id);save();renderPrograms()}
+function applyPManual(shown){
+  const base=orderPrograms(S.programs).map(x=>x.id),set=new Set(shown),slots=[];base.forEach((id,i)=>{if(set.has(id))slots.push(i)});
+  const out=base.slice();slots.forEach((q,n)=>out[q]=shown[n]);
+  const was=S.view.psort.k!=='manual';S.view.porder=out;S.view.psort={k:'manual',d:1};save();renderPrograms();
+  if(was)toast('직접 정한 순서로 바꿨습니다. 항목 이름 옆 화살표를 누르면 다시 정렬됩니다.');
+}
 function renderPrograms(){
+  if(DRAG.p){DRAG.p.dirty=true;return}
   bizOpts('#pbf');const q=$('#pq').value.trim().toLowerCase(),bz=$('#pbf').value,ps=S.view.psort;
   const key=(x,k)=>k==='runs'?runsOf(x.id).length:k==='biz'?BIZ.indexOf(x.biz)<0?99:BIZ.indexOf(x.biz):x[k];
-  const rows=programRows();
+  const all=programRows(),rows=all.filter(x=>!x.hidden),hrows=all.filter(x=>x.hidden);
   const th=(k,t,cl='')=>{const on=ps.k===k;return `<th${cl?` class="${cl}"`:''}${on?` aria-sort="${ps.d>0?'ascending':'descending'}"`:''}><button type="button" class="sh ${on?(ps.d>0?'up':'dn'):''}" data-pk="${k}">${t}<span class="ar" aria-hidden="true"></span></button></th>`};
-  $('#pth').innerHTML=`<tr>${th('code','코드')}${th('biz','사업명')}${th('name','과정명')}${th('total','훈련시간','num')}${th('price','단가','num')}${th('runs','배정','num')}<th></th></tr>`;
-  $('#ptb').innerHTML=rows.length?rows.map(x=>{const n=runsOf(x.id).length;return `<tr data-p="${x.id}"><td class="code">${esc(x.code)}</td><td><span class="biz">${esc(x.biz)}</span></td><td><div><b>${esc(x.name)}</b>${x.ex?'<span class="exm">예시</span>':''}<small>현황표용 ${esc(x.short||x.name)}</small></div></td><td class="num">${fh(x.total)}</td><td class="num">${won(x.price)}${x.price!=null&&!PRICES.includes(x.price)?'<small>직접 입력</small>':''}</td><td class="num">${n?n+'개':'—'}</td><td class="act"><button class="btn sm" data-padd>배정 추가</button><button class="btn sm" data-ped>수정</button><button class="btn sm dng" data-pdel>삭제</button></td></tr>`}).join('')
-    :`<tr><td colspan="7" class="emp">${S.programs.length?'조건에 맞는 과정 정보가 없습니다.':'등록된 과정 정보가 없습니다. ‘과정 정보 추가’로 시작하세요.'}</td></tr>`;
-  $('#pcount').textContent=`${rows.length}개 / 전체 ${S.programs.length}개`;
+  $('#pth').innerHTML=`<tr><th aria-label="순서"></th>${th('biz','사업명')}${th('name','과정명')}${th('total','훈련시간','num')}${th('price','단가','num')}${th('runs','배정','num')}<th></th></tr>`;
+  const ptr=x=>{const n=runsOf(x.id).length;return `<tr data-p="${x.id}"${x.hidden?' class="hid"':''}><td class="hd">${x.hidden?'':`<button type="button" class="hdl" aria-label="순서 옮기기: ${esc(x.name)} (위·아래 화살표 키)" title="끌어서 순서 바꾸기"><i></i></button>`}</td><td><span class="biz">${esc(x.biz)}</span></td><td><div><b>${esc(x.name)}</b>${x.ex?'<span class="exm">예시</span>':''}<small>현황표용 ${esc(x.short||x.name)}</small></div></td><td class="num">${fh(x.total)}</td><td class="num">${won(x.price)}${x.price!=null&&!PRICES.includes(x.price)?'<small>직접 입력</small>':''}</td><td class="num">${n?n+'개':'—'}</td><td class="act"><button class="btn sm" data-padd>배정 추가</button><button class="btn sm" data-ped>수정</button>${hideBtn(x,x.name)}<button class="btn sm dng" data-pdel>삭제</button></td></tr>`};
+  $('#ptb').innerHTML=(rows.length?rows.map(ptr).join(''):`<tr><td colspan="7" class="emp">${S.programs.length?'조건에 맞는 과정 정보가 없습니다.':'등록된 과정 정보가 없습니다. ‘과정 정보 추가’로 시작하세요.'}</td></tr>`)+hidRow(hrows.length,'p','과정 정보',7)+(SHOWH.p?hrows.map(ptr).join(''):'');
+  $('#pMan').setAttribute('aria-pressed',String(ps.k==='manual'));
+  $('#pcount').textContent=`${rows.length}개 / 전체 ${S.programs.length}개${hrows.length?` · 숨김 ${hrows.length}개`:''} · ${psortLabel()}`;
 }
 let PE=null,PDONE=null;
 function openProgram(id,done){
@@ -1029,7 +1071,7 @@ function openProgram(id,done){
   d.innerHTML=`<form id="pf" novalidate>
   <div class="eh"><h2>${x?'과정 정보 수정':'과정 정보 추가'}</h2><button type="button" class="btn ic" data-pclose aria-label="닫기">&#10005;</button></div>
   <div class="pb">
-    <p class="pinfo">과정 코드 <b>${esc(PE.code)}</b>${x?` · 배정 ${n}개`:' · 저장하면 이 코드로 등록됩니다'}</p>
+    ${x?`<p class="pinfo">이 과정으로 배정된 일정 <b>${n}</b>개</p>`:''}
     <div class="r2"><label class="f">사업명<select id="p-biz">${[...new Set([...BIZ,PE.biz])].map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join('')}</select></label>
     <div class="f"><label for="p-price">단가</label><select id="p-price"><option value="">미정</option>${PRICES.map(v=>`<option value="${v}">${won(v)}</option>`).join('')}<option value="custom">기타 (직접 입력)</option></select><span class="u" id="p-pc-w" hidden><input id="p-pc" type="number" min="0" step="1" inputmode="numeric" placeholder="단가" aria-label="직접 입력한 단가"><i>원</i></span></div></div>
     <label class="f">과정명<input id="p-name" autocomplete="off"></label>
@@ -1050,7 +1092,7 @@ function saveProgram(){
   if(!v.name){$('#p-name').focus();return pErr('과정명을 입력하세요')}
   if(!(v.total>0)){$('#p-total').focus();return pErr('훈련시간을 입력하세요')}
   const same=S.programs.find(y=>y.id!==PE.id&&y.biz===v.biz&&y.name.trim()===v.name);
-  if(same){$('#p-name').focus();return pErr(`같은 사업의 같은 과정명이 이미 있습니다 (${same.code})`)}
+  if(same){$('#p-name').focus();return pErr('같은 사업의 같은 과정명이 이미 있습니다')}
   if(!canEdit())return;
   const isNewP=!S.programs.some(y=>y.id===PE.id),x={...PE,...v,ex:false};
   if(isNewP&&S.programs.some(y=>y.code===x.code))x.code=nextCode(S.programs);
@@ -1060,7 +1102,7 @@ function saveProgram(){
 async function delProgram(id){
   const x=S.programs.find(y=>y.id===id);if(!x)return false;const n=runsOf(id).length;
   if(n){await ask('삭제할 수 없습니다',`<p><b>${esc(x.name)}</b> 과정으로 배정된 일정 ${n}개가 있습니다. ‘과정 관리’에서 그 일정을 먼저 지운 뒤 삭제하세요.</p>`,[{t:'확인',v:1,p:1}]);return false}
-  const v=await ask('과정 정보 삭제',`<p><b>${esc(x.code)} ${esc(eul(x.name))}</b> 삭제합니다. 되돌리기로 복구할 수 있습니다.</p>`,[{t:'취소',v:null},{t:'삭제',v:1,d:1}]);
+  const v=await ask('과정 정보 삭제',`<p><b>${esc(eul(x.name))}</b> 삭제합니다. 되돌리기로 복구할 수 있습니다.</p>`,[{t:'취소',v:null},{t:'삭제',v:1,d:1}]);
   return !!v&&commit(()=>{S.programs=S.programs.filter(y=>y.id!==id)},'과정 정보를 삭제했습니다 · '+x.name);
 }
 
@@ -1107,11 +1149,12 @@ function roomUse(id){let run=0,plan=0,end=0;for(const c of S.courses){if(c.room!
 function renderRooms(){
   const cap=S.rooms.reduce((a,r)=>a+(+r.cap||0),0),area=S.rooms.reduce((a,r)=>a+(+r.area||0),0);
   $('#rsum').innerHTML=`<div><b>${S.rooms.length}</b><span>강의장</span></div><div><b>${cap}</b><span>총 정원(명)</span></div><div><b>${fh(area)}</b><span>총 면적(㎡)</span></div>`;
-  const last=S.rooms.length-1;
-  $('#rtb').innerHTML=S.rooms.length?S.rooms.map((r,i)=>{const u=roomUse(r.id),use=[u.run?`운영 중 ${u.run}`:'',u.plan?`예정 ${u.plan}`:'',u.end?`종료 ${u.end}`:''].filter(Boolean).join(' · ')||'없음';
-    if(r.id===editRoom)return`<tr class="edit" data-r="${r.id}"><td class="num">${i+1}</td><td><input id="re-name" value="${esc(r.name)}" aria-label="강의장 이름" autocomplete="off"></td><td class="num"><input id="re-cap" type="number" min="0" step="1" inputmode="numeric" value="${esc(r.cap)}" aria-label="정원"></td><td class="num"><input id="re-area" type="number" min="0" step="0.1" inputmode="decimal" value="${esc(r.area)}" aria-label="면적"></td><td><input id="re-ho" value="${esc(r.ho)}" aria-label="호실" autocomplete="off"></td><td class="muted">${use}</td><td class="act"><button class="btn sm" data-rc>취소</button><button class="btn sm pri" data-rs>저장</button></td></tr>`;
-    return`<tr data-r="${r.id}"><td class="num">${i+1}</td><td><b>${esc(r.name)}</b></td><td class="num">${r.cap!==''?r.cap+'명':'—'}</td><td class="num">${r.area!==''?fh(r.area):'—'}</td><td>${esc(r.ho)||'—'}</td><td class="muted">${use}</td><td class="act"><button class="btn sm mv" data-up aria-label="${esc(r.name)} 위로"${i?'':' disabled'}>&#9650;</button><button class="btn sm mv" data-dn aria-label="${esc(r.name)} 아래로"${i<last?'':' disabled'}>&#9660;</button><button class="btn sm" data-re>수정</button><button class="btn sm dng" data-rd>삭제</button></td></tr>`;
-  }).join(''):'<tr><td colspan="7" class="emp">등록된 강의장이 없습니다. 위에서 강의장을 추가하세요.</td></tr>';
+  const vis=S.rooms.filter(r=>!r.hidden),hid=S.rooms.filter(r=>r.hidden),last=vis.length-1;
+  const rtr=(r,i)=>{const u=roomUse(r.id),use=[u.run?`운영 중 ${u.run}`:'',u.plan?`예정 ${u.plan}`:'',u.end?`종료 ${u.end}`:''].filter(Boolean).join(' · ')||'없음';
+    if(r.id===editRoom)return`<tr class="edit${r.hidden?' hid':''}" data-r="${r.id}"><td class="num">${r.hidden?'—':i+1}</td><td><input id="re-name" value="${esc(r.name)}" aria-label="강의장 이름" autocomplete="off"></td><td class="num"><input id="re-cap" type="number" min="0" step="1" inputmode="numeric" value="${esc(r.cap)}" aria-label="정원"></td><td class="num"><input id="re-area" type="number" min="0" step="0.1" inputmode="decimal" value="${esc(r.area)}" aria-label="면적"></td><td><input id="re-ho" value="${esc(r.ho)}" aria-label="호실" autocomplete="off"></td><td class="muted">${use}</td><td class="act"><button class="btn sm" data-rc>취소</button><button class="btn sm pri" data-rs>저장</button></td></tr>`;
+    return`<tr data-r="${r.id}"${r.hidden?' class="hid"':''}><td class="num">${r.hidden?'—':i+1}</td><td><b>${esc(r.name)}</b></td><td class="num">${r.cap!==''?r.cap+'명':'—'}</td><td class="num">${r.area!==''?fh(r.area):'—'}</td><td>${esc(r.ho)||'—'}</td><td class="muted">${use}</td><td class="act"><button class="btn sm mv" data-up aria-label="${esc(r.name)} 위로"${!r.hidden&&i?'':' disabled'}>&#9650;</button><button class="btn sm mv" data-dn aria-label="${esc(r.name)} 아래로"${!r.hidden&&i<last?'':' disabled'}>&#9660;</button><button class="btn sm" data-re>수정</button>${hideBtn(r,r.name)}<button class="btn sm dng" data-rd>삭제</button></td></tr>`;
+  };
+  $('#rtb').innerHTML=(vis.length?vis.map(rtr).join(''):`<tr><td colspan="7" class="emp">${S.rooms.length?'모든 강의장이 감춰져 있습니다.':'등록된 강의장이 없습니다. 위에서 강의장을 추가하세요.'}</td></tr>`)+hidRow(hid.length,'r','강의장',7)+(SHOWH.r?hid.map(rtr).join(''):'');
   if(editRoom)$('#re-name')?.focus();
 }
 function readRoom(p){
@@ -1201,7 +1244,7 @@ function fillPid(){
 }
 function paintProgram(){
   const x=S.programs.find(y=>y.id===E.pid);
-  $('#f-pinfo').innerHTML=x?`<span>코드 <b>${esc(x.code)}</b></span><span>사업 <b>${esc(x.biz)}</b></span><span>현황표 <b>${esc(x.short||x.name)}</b></span><span>훈련시간 <b>${fh(x.total)}</b>시간</span><span>단가 <b>${won(x.price)}</b></span>`
+  $('#f-pinfo').innerHTML=x?`<span>사업 <b>${esc(x.biz)}</b></span><span>현황표 <b>${esc(x.short||x.name)}</b></span><span>훈련시간 <b>${fh(x.total)}</b>시간</span><span>단가 <b>${won(x.price)}</b></span>`
     :`<span>${S.programs.length?'과정을 고르면 훈련시간과 현황표용 이름을 불러옵니다.':'‘과정 정보 추가’로 과정을 먼저 등록하세요.'}</span>`;
   checkDup();
 }
@@ -1349,7 +1392,7 @@ async function saveXlsx(){
   const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'강의장 현황');X.utils.book_append_sheet(wb,cs,'과정 목록');
   const frows=[];for(const c of S.courses.slice().sort(byStart)){const f=feeOf(c),pr=progOf(c);if(f.ok)f.rows.forEach(x=>frows.push([c.name,c.cohort,f.biz,x.label,x.from!=null?toS(x.from):'',x.to!=null?toS(x.to):'',x.days??'',x.h??f.h??'',f.price,f.n,x.amount,x.pay?ymTxt(x.pay):'']));else frows.push([c.name,c.cohort,pr?pr.biz:'',f.note,'','','','',pr?.price??'',c.trainees??'','',''])}
   const fs=X.utils.aoa_to_sheet([['과정명','회차','사업명','구분','기간 시작','기간 끝','훈련일','시간','단가','수강생','금액(원)','지급 예정월'],...frows]);fs['!cols']=[{wch:34},{wch:8},{wch:8},{wch:14},{wch:11},{wch:11},{wch:7},{wch:7},{wch:9},{wch:7},{wch:14},{wch:10}];X.utils.book_append_sheet(wb,fs,'훈련비');
-  const ps=X.utils.aoa_to_sheet([['코드','사업명','과정명','현황표용','훈련시간','단가','배정 수'],...S.programs.map(x=>[x.code,x.biz,x.name,x.short,x.total,x.price??'',runsOf(x.id).length])]);ps['!cols']=[{wch:8},{wch:8},{wch:34},{wch:14},{wch:8},{wch:9},{wch:8}];X.utils.book_append_sheet(wb,ps,'과정 정보');X.utils.book_append_sheet(wb,rs,'강의장 정보');X.utils.book_append_sheet(wb,hs,'공휴일');
+  const ps=X.utils.aoa_to_sheet([['사업명','과정명','현황표용','훈련시간','단가','배정 수'],...S.programs.map(x=>[x.biz,x.name,x.short,x.total,x.price??'',runsOf(x.id).length])]);ps['!cols']=[{wch:8},{wch:34},{wch:14},{wch:8},{wch:9},{wch:8}];X.utils.book_append_sheet(wb,ps,'과정 정보');X.utils.book_append_sheet(wb,rs,'강의장 정보');X.utils.book_append_sheet(wb,hs,'공휴일');
   const[ra,rb]=range();
   await saveFile(`강의장_사용현황_${toS(ra).slice(0,7)}~${toS(rb).slice(0,7)}.xlsx`,X.write(wb,{bookType:'xlsx',type:'array'}));
 }
@@ -1369,7 +1412,7 @@ async function importText(t){
 const OPKEY={rooms:'id',programs:'id',courses:'id',holidays:'d'};
 // 키 순서와 상관없이 같은 내용이면 같은 문자열이 되도록 비교합니다
 const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((a,y)=>(a[y]=x[y],a),{}):x);
-function roomRows(s){return[...s.rooms.map((r,i)=>({id:r.id,kind:'room',name:r.name,cap:r.cap,area:r.area,ho:r.ho,sort:i})),...s.temps.map((t,i)=>({id:t.id,kind:'temp',name:t.name,cap:'',area:'',ho:'',sort:i}))]}
+function roomRows(s){return[...s.rooms.map((r,i)=>({id:r.id,kind:'room',name:r.name,cap:r.cap,area:r.area,ho:r.ho,sort:i,hidden:!!r.hidden})),...s.temps.map((t,i)=>({id:t.id,kind:'temp',name:t.name,cap:'',area:'',ho:'',sort:i,hidden:false}))]}
 const rowsOf=(s,t)=>t==='rooms'?roomRows(s):t==='programs'?s.programs:t==='courses'?s.courses:s.holidays;
 function diffList(a,b,key,out){const A=new Map(a.map(x=>[x[key],canon(x)]));const B=new Set();for(const x of b){B.add(x[key]);if(A.get(x[key])!==canon(x))out.upsert.push(x)}for(const k of A.keys())if(!B.has(k))out.delete.push(k)}
 const emptyOps=()=>Object.fromEntries(Object.keys(OPKEY).map(t=>[t,{upsert:[],delete:[]}]));
@@ -1559,8 +1602,11 @@ $('#grid').onclick=e=>{
 $('#cq').oninput=$('#cf').onchange=$('#cbz').onchange=renderCourses;
 $('#pq').oninput=$('#pbf').onchange=renderPrograms;
 $('#pNew').onclick=()=>openProgram();
-$('#pth').onclick=e=>{const b=e.target.closest('[data-pk]');if(!b)return;const k=b.dataset.pk,ps=S.view.psort;S.view.psort={k,d:ps.k===k?-ps.d:1};save();renderPrograms()};
-$('#ptb').onclick=e=>{const tr=e.target.closest('tr[data-p]');if(!tr)return;const id=tr.dataset.p,b=e.target.closest('button');
+$('#pth').onclick=e=>{const b=e.target.closest('[data-pk]');if(!b)return;const k=b.dataset.pk,ps=S.view.psort;setPSort(k,ps.k===k?-ps.d:1)};
+$('#pMan').onclick=()=>{if(S.view.psort.k==='manual')return toast('지금 직접 정한 순서로 보고 있습니다. 왼쪽 손잡이를 끌어 바꾸세요.');setPSort('manual')};
+setupDrag('p','#ptb','#p-programs','p',applyPManual,renderPrograms);
+$('#ptb').onclick=e=>{const b=e.target.closest('button');if(b?.dataset.showhid){SHOWH.p=!SHOWH.p;return renderPrograms()}const tr=e.target.closest('tr[data-p]');if(!tr)return;const id=tr.dataset.p;
+  if(b?.classList.contains('hdl'))return;if(b?.hasAttribute('data-hide'))return toggleHide(S.programs,id,x=>x.name);
   if(b?.hasAttribute('data-padd'))return openEditor(null,{pid:id});if(b?.hasAttribute('data-pdel'))return delProgram(id);openProgram(id)};
 const pdlg=$('#pdlg');
 pdlg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-pclose')){PDONE=null;return pdlg.close()}if(b.id==='p-del')delProgram(PE.id).then(ok=>{if(ok){PDONE=null;pdlg.close()}})});
@@ -1570,26 +1616,17 @@ pdlg.addEventListener('change',e=>{if(e.target.id==='p-price'){const cu=e.target
 $('#cth').onclick=e=>{const b=e.target.closest('[data-sk]');if(!b)return;const k=b.dataset.sk,cs=S.view.csort;setSort(k,cs.k===k?-cs.d:1)};
 $('#cMan').onclick=()=>{if(S.view.csort.k==='manual')return toast('지금 직접 정한 순서로 보고 있습니다. 왼쪽 손잡이를 끌어 바꾸세요.');setSort('manual')};
 $('#csel').onchange=e=>{const[k,d]=e.target.value.split(':');setSort(k,+d||1)};
-const shownIds=()=>[...$('#ctb').rows].map(r=>r.dataset.c).filter(Boolean);
-$('#ctb').addEventListener('keydown',e=>{const h=e.target.closest('.hdl');if(!h||!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
-  const ids=shownIds(),id=h.closest('tr').dataset.c,i=ids.indexOf(id),j=i+(e.key==='ArrowUp'?-1:1);if(j<0||j>=ids.length)return;
-  ids.splice(i,1);ids.splice(j,0,id);applyManual(ids);$(`#ctb tr[data-c="${id}"] .hdl`)?.focus()});
-$('#ctb').addEventListener('pointerdown',e=>{const h=e.target.closest('.hdl');if(!h||e.button>0)return;e.preventDefault();
-  const tr=h.closest('tr');try{h.setPointerCapture(e.pointerId)}catch(x){}
-  cdrag={tr,before:shownIds().join(),y:e.clientY,vy:0,dirty:false};tr.classList.add('drg');document.body.classList.add('dragging');
-  const pane=$('#p-courses'),tick=()=>{if(!cdrag)return;if(cdrag.vy){pane.scrollTop+=cdrag.vy;place(cdrag.y)}requestAnimationFrame(tick)};requestAnimationFrame(tick)});
-function place(y){const tb=$('#ctb');for(const r of tb.rows){if(r===cdrag.tr||!r.dataset.c)continue;const b=r.getBoundingClientRect();if(y<b.top+b.height/2){if(r.previousElementSibling!==cdrag.tr)tb.insertBefore(cdrag.tr,r);return}}if(tb.lastElementChild!==cdrag.tr)tb.appendChild(cdrag.tr)}
-$('#ctb').addEventListener('pointermove',e=>{if(!cdrag)return;cdrag.y=e.clientY;place(e.clientY);const pr=$('#p-courses').getBoundingClientRect();cdrag.vy=e.clientY<pr.top+48?-10:e.clientY>pr.bottom-48?10:0});
-function endDrag(){if(!cdrag)return;const d=cdrag;cdrag=null;d.tr.classList.remove('drg');document.body.classList.remove('dragging');const ids=shownIds();if(ids.join()!==d.before)applyManual(ids);else if(d.dirty)renderCourses()}
-$('#ctb').addEventListener('pointerup',endDrag);$('#ctb').addEventListener('pointercancel',endDrag);
+setupDrag('c','#ctb','#p-courses','c',applyManual,renderCourses);
 // 색상 테마 (이 기기에만 저장)
 const osDark=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){const t=S.view.theme||(osDark.matches?'dark':'cobalt');document.documentElement.dataset.theme=t;$('#theme').value=t}
 osDark.addEventListener?.('change',()=>{if(!S.view.theme)applyTheme()});
 $('#theme').onchange=e=>{S.view.theme=THEMES[e.target.value]?e.target.value:'';save();applyTheme();toast(`${THEMES[e.target.value]} 테마로 바꿨습니다 · 이 기기에만 저장됩니다`)};
 applyTheme();
-$('#ctb').onclick=e=>{const b=e.target.closest('button'),tr=e.target.closest('tr[data-c]');if(!tr)return;const id=tr.dataset.c,c=S.courses.find(x=>x.id===id);
+$('#ctb').onclick=e=>{const b=e.target.closest('button'),tr=e.target.closest('tr[data-c]');if(b?.dataset.showhid){SHOWH.c=!SHOWH.c;return renderCourses()}if(!tr)return;const id=tr.dataset.c,c=S.courses.find(x=>x.id===id);
   if(b?.hasAttribute('data-fee'))return showFee(c);
+  if(b?.hasAttribute('data-hide'))return toggleHide(S.courses,id,lab);
+  if(b?.classList.contains('hdl'))return;
   if(!b||b.hasAttribute('data-ed'))return openEditor(id);if(b.hasAttribute('data-dup'))return openEditor(null,null,dupOf(c));if(b.hasAttribute('data-del'))delCourse(id)};
 $('#p-draft').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
@@ -1608,7 +1645,11 @@ $('#radd').onsubmit=e=>{e.preventDefault();const v=readRoom('ra'),er=$('#ra-err'
   er.textContent='';const id=rid('R');
   if(!commit(()=>S.rooms.push({id,...v}),`${eul(v.name)} 추가했습니다`))return;
   ['ra-name','ra-cap','ra-area','ra-ho'].forEach(k=>$('#'+k).value='');$('#ra-name').focus()};
-$('#rtb').onclick=async e=>{const b=e.target.closest('button'),tr=e.target.closest('tr[data-r]');if(!b||!tr)return;const id=tr.dataset.r,i=S.rooms.findIndex(r=>r.id===id),r=S.rooms[i];
+$('#rtb').onclick=async e=>{const b=e.target.closest('button');if(b?.dataset.showhid){SHOWH.r=!SHOWH.r;return renderRooms()}const tr=e.target.closest('tr[data-r]');if(!b||!tr)return;const id=tr.dataset.r,i=S.rooms.findIndex(r=>r.id===id),r=S.rooms[i];
+  if(b.hasAttribute('data-hide'))return toggleHide(S.rooms,id,x=>x.name);
+  // 위·아래: 감추지 않은 강의장 사이에서 옮깁니다
+  const nb=dir=>{for(let k=i+dir;k>=0&&k<S.rooms.length;k+=dir)if(!S.rooms[k].hidden)return k;return -1};
+  if(b.hasAttribute('data-up')||b.hasAttribute('data-dn')){const k=nb(b.hasAttribute('data-up')?-1:1);if(k<0)return;return commit(()=>{S.rooms.splice(k,0,S.rooms.splice(i,1)[0])})}
   if(b.hasAttribute('data-re')){editRoom=id;return renderRooms()}
   if(b.hasAttribute('data-rc')){editRoom=null;return renderRooms()}
   if(b.hasAttribute('data-rs'))return saveRoom();
