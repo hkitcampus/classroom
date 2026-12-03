@@ -97,7 +97,7 @@ function norm(o){
   hydrate(s);
   if(!/^\d{4}-\d{2}$/.test(s.view.from))s.view.from=todayS.slice(0,7);
   s.view.colW=Object.fromEntries(Object.entries(s.view.colW&&typeof s.view.colW==='object'?s.view.colW:{}).filter(([k,v])=>/^(s[012]|[RT][0-9A-Za-z_-]{1,39}|ON\d{1,3})$/.test(k)&&+v>=16&&+v<=800).map(([k,v])=>[k,Math.round(+v)]));
-  s.view.unused=!!s.view.unused;
+  s.view.unused=!!s.view.unused;s.view.mb=s.view.mb==='grid'?'grid':'day';s.view.desk=!!s.view.desk;
   s.view.theme=OLD_THEMES[s.view.theme]||s.view.theme;s.view.theme=THEMES[s.view.theme]?s.view.theme:'';
   {const cs=s.view.csort;s.view.csort=cs&&(SORTS[cs.k]||cs.k==='manual')?{k:cs.k,d:cs.d===-1?-1:1}:{k:'start',d:1}}
   {const ps=s.view.psort;s.view.psort=ps&&(PSORTS[ps.k]||ps.k==='manual')?{k:ps.k,d:ps.d===-1?-1:1}:{k:'manual',d:1}}
@@ -279,7 +279,44 @@ function syncView(){
   $('#vY').value=+ym.slice(0,4);$('#vM').value=+ym.slice(5,7);$('#vN').value=v.months;
   $('#vY').title=$('#vM').title=allMode()?'선택한 달로 이동합니다':'';
   $('#vU').checked=v.unused;$('#vT').checked=v.temp;$('#vW').checked=v.hideWe;$('#vC').checked=v.cum;
+  $$('input[name=mb]').forEach(x=>x.checked=x.value===v.mb);$('#p-board').classList.toggle('mday',v.mb!=='grid');
 }
+// ── 휴대폰 '날짜별' 보기: 고른 날의 강의장마다 어떤 과정이 있는지 카드로 보여 줍니다 ──
+let DAYN=null;
+const curDay=()=>DAYN??TODAY;
+function renderDay(){
+  const box=$('#dayv');if(!box)return;
+  const n=curDay(),hol=HOL.get(n),wk=dow(n),we=wk===0||wk===6;
+  const lanes=LANES.filter(l=>OCC.get(l.id)?.get(n)?.length),cols=[...S.rooms,...lanes,...(S.view.temp?S.temps:[])];
+  let used=0;
+  const card=col=>{
+    const t=isT(col.id),on=isOn(col.id),l=OCC.get(col.id)?.get(n)||[],face=l.filter(e=>!e.d.on),offs=OFF.get(col.id)?.get(n)||[];
+    if(!t&&!on&&face.length)used++;
+    const meta=on?'강의장 없이 진행':t?'임시 편성':[col.room,col.cap?col.cap+'명':'',col.area?col.area+'㎡':''].filter(Boolean).join(' · ');
+    const items=l.map(e=>{const{c,d,i,r}=e,pv=r.days[i-1],nx=r.days[i+1],mvd=MOVED.has(c.id),bits=[`${i+1}/${r.days.length}일째`,`${fh(d.h)}시간`];
+      if(d.on&&!on)bits.push('비대면 수업일');if(d.ex)bits.push('보강');if(i===0)bits.push('개강');if(i===r.days.length-1)bits.push('종료');
+      if(mvd&&pv&&pv.rm!==d.rm)bits.push(`${rname(pv.rm)}에서 옮겨 옴`);if(mvd&&nx&&nx.rm!==d.rm)bits.push(`${md(nx.n)}부터 ${rname(nx.rm)}`);
+      return`<button type="button" class="dk${d.on&&!on?' don':''}" data-c="${c.id}" style="--c:${c.color}"><span class="nm">${esc(c.name)}${c.cohort?' '+esc(c.cohort):''}</span><span class="dm">${esc(bits.join(' · '))}</span><span class="dr">${dot(toS(r.start))} ~ ${dot(toS(r.end))}${c.trainees!=null?` · ${c.trainees}명`:''}</span></button>`}).join('');
+    const off=offs.length?`<p class="doff">휴강: ${offs.map(c=>esc(lab(c))).join(', ')}</p>`:'';
+    const empty=!l.length&&!on?`<button type="button" class="de" data-r="${col.id}">${we||hol?'쉬는 날':'비어 있음'} · 눌러서 배정</button>`:'';
+    return`<article class="dc${t?' tmp':''}${on?' onl':''}${face.length>1&&!t?' bad':''}"><header><b>${esc(col.name)}</b><small>${esc(meta)}</small>${face.length>1&&!t?'<span class="chip bad">중복</span>':''}</header>${items}${off}${empty}</article>`;
+  };
+  const cards=cols.map(card).join(''),real=S.rooms.length;
+  box.innerHTML=`<div class="dnav"><button type="button" class="btn ic" data-dd="-1" aria-label="전날">&#8249;</button><input type="date" id="dD" value="${toS(n)}" aria-label="날짜"><button type="button" class="btn ic" data-dd="1" aria-label="다음날">&#8250;</button><button type="button" class="btn" data-dd="0"${n===TODAY?' disabled':''}>오늘</button></div>
+    <p class="dsum"><b>${esc(ymdw(toS(n)))}</b>${n===TODAY?' · 오늘':''}${hol?` · <span class="sun">${esc(hol)}</span>`:we?' · 주말':''} · 사용 ${used}/${real} 강의장<span class="muted"> · 좌우로 밀면 날짜가 바뀝니다</span></p>
+    <div class="dcs">${cards||'<p class="emp">강의장이 없습니다.</p>'}</div>`;
+}
+const goDay=k=>{DAYN=k===0?TODAY:curDay()+k;renderDay()};
+$('#dayv').addEventListener('click',e=>{
+  const b=e.target.closest('[data-dd]');if(b)return goDay(+b.dataset.dd);
+  const k=e.target.closest('.dk');if(k)return openEditor(k.dataset.c);
+  const r=e.target.closest('.de');if(r)return openEditor(null,isOn(r.dataset.r)?{mode:'online',start:toS(curDay())}:{room:r.dataset.r,start:toS(curDay())});
+});
+$('#dayv').addEventListener('change',e=>{if(e.target.id==='dD'&&isDate(e.target.value)){DAYN=toN(e.target.value);renderDay()}});
+{let sw=null;
+  $('#dayv').addEventListener('pointerdown',e=>{sw=e.pointerType==='touch'&&!e.target.closest('input,select')?{x:e.clientX,y:e.clientY}:null});
+  $('#dayv').addEventListener('pointerup',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;sw=null;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.6)goDay(dx<0?1:-1)});
+  $('#dayv').addEventListener('pointercancel',()=>sw=null);}
 function cell(r,n,t0,o0){
   const t=isT(r.id),on=isOn(r.id),base='rc'+(t?' tc':'')+(t0?' t0':'')+(o0?' o0':''),l=OCC.get(r.id)?.get(n);
   if(l&&l.length){
@@ -1058,8 +1095,9 @@ const TABS=['board','courses','draft','programs','rooms','setup'];let tab='board
 function render(){
   build();renderKpi();renderNote();
   $$('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
+  {const on=$('.tabs a.on'),nv=$('.tabs');if(on&&nv.scrollWidth>nv.clientWidth)nv.scrollLeft=Math.max(0,on.offsetLeft-(nv.clientWidth-on.offsetWidth)/2)}
   $$('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+tab));
-  if(tab==='board'){syncView();renderGrid()}
+  if(tab==='board'){syncView();renderGrid();renderDay()}
   else if(tab==='programs')renderPrograms();
   else if(tab==='courses')renderCourses();
   else if(tab==='draft')renderDraft();
@@ -1092,6 +1130,13 @@ $('#grid').addEventListener('mouseover',e=>{const tr=e.target.closest('tbody tr[
 $('#grid').addEventListener('mouseleave',()=>{hovTr?.classList.remove('hov');hovTr=null;flowOff()});
 $('#grid').addEventListener('mouseover',e=>{if(BD?.on)return;const td=e.target.closest('td[data-c]'),id=td?.dataset.c;if(id&&MOVED.has(id))flowOn(id);else if(FLOW!=null&&id!==FLOW)flowOff()});$('#bUndo').onclick=undo;
 $('#bNew').onclick=$('#cNew').onclick=()=>openEditor();
+$('#bNewM').onclick=()=>S.view.mb==='grid'?openEditor():openEditor(null,{start:toS(curDay())});
+$$('input[name=mb]').forEach(x=>x.onchange=()=>setView('mb',x.value));
+$('#bOpt').onclick=()=>{const o=$('#p-board').classList.toggle('opt');$('#bOpt').setAttribute('aria-expanded',String(o))};
+// 휴대폰에서 PC 화면으로 보기 ↔ 모바일 화면으로 보기 (이 기기에만 저장, 화면을 다시 엽니다)
+const setDesk=v=>{S.view.desk=v;save();location.reload()};
+$('#deskT').onclick=()=>setDesk(!S.view.desk);$('#mobBack').onclick=()=>setDesk(false);
+$('#deskT').textContent=S.view.desk?'모바일 화면으로 보기':'PC 화면으로 보기';
 $('#bCopy').onclick=()=>copyAOA(boardAOA().rows,'현황표를');
 $('#cCopy').onclick=()=>copyAOA(coursesAOA(),'과정 관리 목록을');
 $('#pCopy').onclick=()=>copyAOA(programsAOA(),'과정 정보 목록을');
@@ -1258,9 +1303,9 @@ $('#csel').onchange=e=>{const[k,d]=e.target.value.split(':');setSort(k,+d||1)};
 setupDrag('c','#ctb','#p-courses','c',applyManual,renderCourses);
 // 색상 테마 (이 기기에만 저장)
 const osDark=matchMedia('(prefers-color-scheme: dark)');
-function applyTheme(){const t=S.view.theme||(osDark.matches?'night':'paper');document.documentElement.dataset.theme=t;$('#theme').value=t}
+function applyTheme(){const t=S.view.theme||(osDark.matches?'night':'paper');document.documentElement.dataset.theme=t;$('#theme').value=t;$('#theme2').value=t}
 osDark.addEventListener?.('change',()=>{if(!S.view.theme)applyTheme()});
-$('#theme').onchange=e=>{S.view.theme=THEMES[e.target.value]?e.target.value:'';save();applyTheme();toast(`${THEMES[e.target.value]} 테마로 바꿨습니다 · 이 기기에만 저장됩니다`)};
+$('#theme').onchange=$('#theme2').onchange=e=>{S.view.theme=THEMES[e.target.value]?e.target.value:'';save();applyTheme();toast(`${THEMES[e.target.value]} 테마로 바꿨습니다 · 이 기기에만 저장됩니다`)};
 applyTheme();
 $('#ctb').onclick=e=>{const b=e.target.closest('button'),tr=e.target.closest('tr[data-c]');if(b?.dataset.showhid){SHOWH.c=!SHOWH.c;return renderCourses()}if(!tr)return;const id=tr.dataset.c,c=S.courses.find(x=>x.id===id);
   if(b?.hasAttribute('data-fee'))return showFee(c);
