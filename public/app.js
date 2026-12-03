@@ -745,7 +745,7 @@ function openEditor(id,preset,copy){
       <div class="f">교육 방식<div class="seg" role="radiogroup" aria-label="교육 방식"><label><input type="radio" name="f-mode" value="face"><span>대면</span></label><label><input type="radio" name="f-mode" value="online"><span>비대면</span></label></div></div>
       <div class="r2"><label class="f" id="f-room-w">강의장<select id="f-room">${roomOpts}</select></label><div class="f" id="f-room-on" hidden>강의장<span class="onbox">비대면 · 강의장 없음</span></div><label class="f">시작일<input id="f-start" type="date"></label></div>
       <p class="hint" id="f-mode-h"></p>
-      <p class="hint">※ 평일 기준으로 공휴일과 휴강일을 빼고 과정 정보의 훈련시간이 채워지는 날을 종료일로 계산합니다.</p>
+      <p class="hint">평일 기준으로 공휴일과 휴강일을 빼고 과정 정보의 훈련시간이 채워지는 날을 종료일로 계산합니다.</p>
     </fieldset>
     <label class="f">메모<textarea id="f-memo" rows="2"></textarea></label>
   </div><div>
@@ -759,10 +759,10 @@ function openEditor(id,preset,copy){
     <fieldset><legend>특정일 교육시간·방식</legend>
       <ul class="xl" id="v-list"></ul>
       <div class="add"><input type="date" id="v-from" aria-label="시작일"><span>~</span><input type="date" id="v-to" aria-label="종료일(선택)"><span class="u" id="v-h-w"><input type="number" id="v-h" min="0" max="24" step="0.5" inputmode="decimal" placeholder="기본" aria-label="교육시간(비우면 1일 훈련시간)" style="width:5.5em"><i>시간</i></span><select id="v-mode" aria-label="교육 방식"><option value="face">대면</option><option value="online">비대면</option><option value="hol">휴일훈련</option><option value="move">강의장 변경</option></select><select id="v-room" aria-label="옮겨 갈 강의장" hidden>${S.rooms.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select><label class="vend" id="v-end-w" hidden><input type="checkbox" id="v-end">과정 끝까지</label><input id="v-memo" class="grow" placeholder="사유" aria-label="사유"><button type="button" class="btn sm" id="v-add">추가</button></div>
-      <p class="hint" id="v-ov-h">※ 기간으로 넣으면 그 안의 평일만 등록합니다. 시간을 비우면 1일 훈련시간을 그대로 쓰고, 0시간은 휴강과 같습니다. 주말·공휴일에 수업하려면 ‘휴일훈련’을 고르세요.</p>
-      <p class="hint" id="v-hol-h" hidden><b>※ 휴일훈련</b>: 주말·공휴일이어도 훈련일로 넣습니다. 기간으로 넣으면 그 안의 주말·공휴일만 등록하고(평일은 원래 훈련일), 시간을 비우면 1일 훈련시간을 씁니다.</p>
-      <p class="hint" id="v-mode-h">※ 일부 날을 비대면으로 지정하면 대면·비대면 병행 과정이 됩니다. 비대면인 날은 같은 강의장에 다른 과정이 있어도 배정할 수 있습니다. ‘강의장 변경’은 과정 중간에 강의장을 옮길 때 씁니다.</p>
-      <p class="hint" id="v-move-h" hidden><b>※ 강의장 변경</b>: 고른 날부터 다른 강의장에서 진행합니다. 하루만 옮기면 시작일만, 기간이면 끝나는 날까지 넣고, 그 뒤로 계속 옮기면 ‘과정 끝까지’를 고르세요. 여러 번 바꿀 수 있고, 날짜가 겹치면 나중에 시작하는 변경이 적용됩니다.</p>
+      <p class="hint" id="v-ov-h">기간으로 넣으면 그 안의 평일만 등록합니다. 시간을 비우면 1일 훈련시간을 그대로 쓰고, 0시간은 휴강과 같습니다. 주말·공휴일에 수업하려면 ‘휴일훈련’을 고르세요.</p>
+      <p class="hint" id="v-hol-h" hidden><b>휴일훈련</b>: 주말·공휴일이어도 훈련일로 넣습니다. 기간으로 넣으면 그 안의 주말·공휴일만 등록하고(평일은 원래 훈련일), 시간을 비우면 1일 훈련시간을 씁니다.</p>
+      <p class="hint" id="v-mode-h">일부 날을 비대면으로 지정하면 대면·비대면 병행 과정이 됩니다. 비대면인 날은 같은 강의장에 다른 과정이 있어도 배정할 수 있습니다. ‘강의장 변경’은 과정 중간에 강의장을 옮길 때 씁니다.</p>
+      <p class="hint" id="v-move-h" hidden><b>강의장 변경</b>: 고른 날부터 다른 강의장에서 진행합니다. 하루만 옮기면 시작일만, 기간이면 끝나는 날까지 넣고, 그 뒤로 계속 옮기면 ‘과정 끝까지’를 고르세요. 여러 번 바꿀 수 있고, 날짜가 겹치면 나중에 시작하는 변경이 적용됩니다.</p>
     </fieldset>
   </div></div>
   <div class="ef">${isNew?'':'<button type="button" class="btn dng" id="e-del">삭제</button><button type="button" class="btn" id="e-dup">복제</button>'}<span class="sp"></span><span class="err" id="e-err"></span><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn pri">저장</button></div>
@@ -804,7 +804,7 @@ function dupRun(){return E.pid&&E.cohort?S.courses.find(c=>c.id!==E.id&&c.pid===
 function checkDup(){const d=dupRun(),el=$('#f-dup');if(!el)return d;el.hidden=!d;if(d){const r=SCH.get(d.id);el.textContent=`이미 등록된 회차입니다: ${lab(d)} (${r?dot(toS(r.start))+' ~ '+dot(toS(r.end)):'일정 미정'}${d.room||d.mode==='online'?' · '+placeOf(d):''}). 다른 회차를 고르세요.`}return d}
 function paintMode(){
   const on=E.mode==='online';$('#f-room-w').hidden=on;$('#f-room-on').hidden=!on;$('#v-mode-h').hidden=on;{const m=$('#v-mode');for(const o of m.options){if(o.value==='online'||o.value==='move'){o.hidden=o.disabled=on}}m.options[0].textContent=on?'수업일':'대면';if(on&&(m.value==='online'||m.value==='move'))m.value='face'}paintVMode();
-  $('#f-mode-h').textContent=on?'※ 비대면 과정은 강의장 없이 진행하며 현황표의 ‘비대면’ 열에 표시됩니다. 과정 전체가 비대면입니다.':'※ 대면 과정끼리는 같은 날 같은 강의장에 배정할 수 없습니다. 일부 날만 비대면으로 하려면 ‘특정일 교육시간·방식’에서 지정하세요.';
+  $('#f-mode-h').textContent=on?'비대면 과정은 강의장 없이 진행하며 현황표의 ‘비대면’ 열에 표시됩니다. 과정 전체가 비대면입니다.':'대면 과정끼리는 같은 날 같은 강의장에 배정할 수 없습니다. 일부 날만 비대면으로 하려면 ‘특정일 교육시간·방식’에서 지정하세요.';
 }
 function paintVMode(){
   const m=$('#v-mode');if(!m)return;if(E.mode==='online'&&(m.value==='move'||m.value==='online'))m.value='face';
