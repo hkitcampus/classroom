@@ -10,7 +10,7 @@
 <meta property="og:site_name" content="강의장 사용 관리">
 <meta property="og:title" content="강의장 사용 관리">
 <meta property="og:description" content="IT교육센터 강의장 현황표 · 과정 배정 · 임시 편성 비교 · 훈련비 계산">
-<meta property="og:image" content="/classroom-board.jpg">
+<meta property="og:image" content="/classroom_board.jpg">
 <meta property="og:image:alt" content="강의장 사용 관리 · 강의장 현황표">
 <meta property="og:url" content="/">
 <meta property="og:locale" content="ko_KR">
@@ -54,8 +54,9 @@
         <label><input type="radio" name="mb" value="day"><span>날짜별</span></label>
         <label><input type="radio" name="mb" value="grid"><span>표</span></label>
       </div>
-      <button type="button" class="btn" id="bOpt" aria-expanded="false" aria-controls="p-board">보기 설정</button>
+      <button type="button" class="btn" id="bOpt" aria-expanded="false" aria-controls="p-board">보기</button>
       <span class="sp"></span>
+      <span class="ur"><button type="button" class="btn ic" data-undo aria-label="되돌리기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button type="button" class="btn ic" data-redo aria-label="다시 실행"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button></span>
       <button type="button" class="btn pri" id="bNewM">+ 배정</button>
     </div>
     <div class="bar">
@@ -74,17 +75,20 @@
         <label><input type="checkbox" id="vT"> 임시 강의장 표시</label>
         <label><input type="checkbox" id="vW"> 주말 숨기기</label>
         <label><input type="checkbox" id="vC"> 누적시간 표시</label>
+        <label><input type="checkbox" id="vO"> 비대면 표시</label>
+        <button type="button" class="lnk" id="bCW">열 너비 초기화</button>
       </div>
       <div class="grp end">
-        <button class="btn" id="bUndo">되돌리기</button>
+        <span class="ur"><button type="button" class="btn ic" data-undo aria-label="되돌리기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button type="button" class="btn ic" data-redo aria-label="다시 실행"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button></span>
         <button type="button" class="btn ic cpy" id="bCopy" title="현황표 복사 · 엑셀에 붙여넣기" aria-label="현황표 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
         <button class="btn dlo" id="bXlsx">엑셀 저장</button>
         <button class="btn pri" id="bNew">+ 과정 배정</button>
       </div>
     </div>
+    <!-- 범례: 화면에서 숨김 (다시 보이려면 이 주석을 풀고 바깥 주석 표시를 지우세요)
     <div class="lg">
       <span><i class="k"></i>과정 진행 (굵은 선: 시작·종료)</span>
-      <span><b class="hb chg" style="--c:#5b616b">4</b>시간 변경</span>
+      <span><b class="hb chg" style="‑‑c:#5b616b">4</b>시간 변경</span>
       <span><b class="tg">휴일훈련</b>주말·공휴일 수업</span>
       <span><i class="mvl"></i>강의장 변경 (과정에 마우스를 올리면 이어지는 강의장을 화살표로 표시)</span>
       <span><i class="off"></i>휴강</span>
@@ -97,8 +101,8 @@
       <span><i class="tdl"></i>오늘</span>
       <span><i class="hvl"></i>마우스 위치 날짜</span>
       <span>빈 칸을 누르면 그 날짜로 과정을 배정합니다 · 과정을 누른 채 끌면 강의장·시작일을 옮깁니다 · 열 제목 경계선을 끌면 너비가 바뀝니다</span>
-      <button type="button" class="lnk" id="bCW">열 너비 초기화</button>
-    </div>
+      </div>
+    -->
     <div class="gw" id="gw"><table class="g" id="grid"></table><div class="gpad" id="gpad"></div></div>
     <div class="dayv" id="dayv" aria-live="polite"></div>
   </section>
@@ -106,14 +110,14 @@
   <section class="pane sc" id="p-programs" aria-label="과정 정보">
     <div class="in">
       <h2>과정 정보</h2>
-      <p class="lead">운영하는 과정의 기본 정보(사업명, 과정명, 현황표용 이름, 훈련시간, 단가)를 등록합니다. ‘과정 관리’에서 이 과정을 회차별로 강의장에 배정합니다. 왼쪽 손잡이를 끌어 순서를 바꿀 수 있고(이 기기에만 저장), 쓰지 않는 과정은 ‘감추기’로 목록에서 숨길 수 있습니다.</p>
+      <!-- 설명 숨김: <p class="lead">운영하는 과정의 기본 정보(사업명, 과정명, 현황표용 이름, 훈련시간, 단가)를 등록합니다. ‘과정 관리’에서 이 과정을 회차별로 강의장에 배정합니다. 왼쪽 손잡이를 끌어 순서를 바꿀 수 있고(이 기기에만 저장), 쓰지 않는 과정은 ‘감추기’로 목록에서 숨길 수 있습니다.</p> -->
       <div class="row">
         <input id="pq" type="search" placeholder="과정명·현황표용 검색" aria-label="과정 정보 검색" style="flex:1 1 220px;max-width:340px">
         <select id="pbf" aria-label="사업명 필터"></select>
         <button class="btn sm" id="pMan" aria-pressed="false" title="손잡이를 끌어 정한 순서로 봅니다">직접 정한 순서</button>
         <span class="muted" id="pcount"></span>
         <span class="sp"></span>
-        <button type="button" class="btn ic cpy" id="pCopy" title="과정 정보 목록 복사 · 엑셀에 붙여넣기" aria-label="과정 정보 목록 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+        <span class="ur"><button type="button" class="btn ic" data-undo aria-label="되돌리기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button type="button" class="btn ic" data-redo aria-label="다시 실행"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button></span><button type="button" class="btn ic cpy" id="pCopy" title="과정 정보 목록 복사 · 엑셀에 붙여넣기" aria-label="과정 정보 목록 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
         <button class="btn pri" id="pNew">+ 과정 정보 추가</button>
       </div>
       <div class="scroll">
@@ -128,7 +132,7 @@
   <section class="pane sc" id="p-courses" aria-label="과정 관리">
     <div class="in">
       <h2>과정 관리</h2>
-      <p class="lead">‘과정 정보’에 등록한 과정을 회차별로 강의장에 배정합니다. 강의장과 시작일을 정하면 종료일과 훈련일은 과정 정보의 훈련시간과 1일 훈련시간·휴강일로 자동 계산됩니다. 항목 이름 옆 화살표로 정렬하고, 왼쪽 손잡이를 끌어 순서를 직접 바꿀 수 있습니다. 정렬·순서와 색상 테마는 이 기기에만 저장됩니다. 끝난 과정 등은 ‘감추기’로 목록에서 숨기고, 목록 끝 ‘펼치기’로 다시 볼 수 있습니다.</p>
+      <!-- 설명 숨김: <p class="lead">‘과정 정보’에 등록한 과정을 회차별로 강의장에 배정합니다. 강의장과 시작일을 정하면 종료일과 훈련일은 과정 정보의 훈련시간과 1일 훈련시간·휴강일로 자동 계산됩니다. 항목 이름 옆 화살표로 정렬하고, 왼쪽 손잡이를 끌어 순서를 직접 바꿀 수 있습니다. 정렬·순서와 색상 테마는 이 기기에만 저장됩니다. 끝난 과정 등은 ‘감추기’로 목록에서 숨기고, 목록 끝 ‘펼치기’로 다시 볼 수 있습니다.</p> -->
       <div class="row">
         <input id="cq" type="search" placeholder="과정명·현황표용·회차 검색" aria-label="과정 검색" style="flex:1 1 220px;max-width:340px">
         <select id="cbz" aria-label="사업명 필터"></select>
@@ -139,7 +143,7 @@
         <select id="csel" class="msort" aria-label="정렬"></select>
         <span class="muted" id="ccount"></span>
         <span class="sp"></span>
-        <button type="button" class="btn ic cpy" id="cCopy" title="과정 관리 목록 복사 · 엑셀에 붙여넣기" aria-label="과정 관리 목록 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+        <span class="ur"><button type="button" class="btn ic" data-undo aria-label="되돌리기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button type="button" class="btn ic" data-redo aria-label="다시 실행"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button></span><button type="button" class="btn ic cpy" id="cCopy" title="과정 관리 목록 복사 · 엑셀에 붙여넣기" aria-label="과정 관리 목록 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
         <button class="btn pri" id="cNew">+ 과정 배정</button>
       </div>
       <div class="scroll">
@@ -153,11 +157,11 @@
 
   <section class="pane sc" id="p-draft" aria-label="임시 편성">
     <div class="in">
-      <div class="hrow"><h2>운영 강의장과 비교</h2><button type="button" class="btn ic cpy" id="mCopy" title="비교표 복사 · 엑셀에 붙여넣기" aria-label="비교표 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></div>
-      <p class="lead">임시 강의장에 올린 과정이 운영 강의장 각각에서 겹치는지 보여 줍니다. 칸을 누르면 그 강의장으로 확정 배정하며, 겹칠 때는 겹치지 않는 가장 빠른 시작일도 제안합니다.</p>
+      <div class="hrow"><h2>운영 강의장과 비교</h2><span class="ur"><button type="button" class="btn ic" data-undo aria-label="되돌리기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button type="button" class="btn ic" data-redo aria-label="다시 실행"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button></span><button type="button" class="btn ic cpy" id="mCopy" title="비교표 복사 · 엑셀에 붙여넣기" aria-label="비교표 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></div>
+      <!-- 설명 숨김: <p class="lead">임시 강의장에 올린 과정이 운영 강의장 각각에서 겹치는지 보여 줍니다. 칸을 누르면 그 강의장으로 확정 배정하며, 겹칠 때는 겹치지 않는 가장 빠른 시작일도 제안합니다.</p> -->
       <div class="mxw scroll" id="mx"></div>
       <h2>임시 강의장</h2>
-      <p class="lead">새 과정을 실제 강의장에 넣기 전에 여기서 일정을 맞춰 봅니다. 현황표 오른쪽에도 빗금 열로 함께 표시됩니다.</p>
+      <!-- 설명 숨김: <p class="lead">새 과정을 실제 강의장에 넣기 전에 여기서 일정을 맞춰 봅니다. 현황표 오른쪽에도 빗금 열로 함께 표시됩니다.</p> -->
       <div class="tps" id="tps"></div>
     </div>
   </section>
@@ -165,8 +169,8 @@
   <section class="pane sc" id="p-rooms" aria-label="강의장 정보">
     <div class="in">
       <div class="rhd">
-        <div><h2>강의장 정보</h2><p class="lead">강의장 이름·정원·면적·호실을 관리합니다. 이 순서대로 현황표 열이 놓이고, 추가한 강의장은 현황표와 비교표에 바로 열이 생깁니다. 쓰지 않는 강의장은 ‘감추기’로 이 목록에서만 숨길 수 있습니다.</p></div>
-        <div class="hrow" style="gap:12px;align-items:center;margin-bottom:22px"><div class="rsum" id="rsum"></div><button type="button" class="btn ic cpy" id="rCopy" title="강의장 목록 복사 · 엑셀에 붙여넣기" aria-label="강의장 목록 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></div>
+        <div><h2>강의장 정보</h2><!-- 설명 숨김: <p class="lead">강의장 이름·정원·면적·호실을 관리합니다. 이 순서대로 현황표 열이 놓이고, 추가한 강의장은 현황표와 비교표에 바로 열이 생깁니다. 쓰지 않는 강의장은 ‘감추기’로 이 목록에서만 숨길 수 있습니다.</p> --></div>
+        <div class="hrow" style="gap:12px;align-items:center;margin-bottom:22px"><div class="rsum" id="rsum"></div><span class="ur"><button type="button" class="btn ic" data-undo aria-label="되돌리기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button type="button" class="btn ic" data-redo aria-label="다시 실행"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button></span><button type="button" class="btn ic cpy" id="rCopy" title="강의장 목록 복사 · 엑셀에 붙여넣기" aria-label="강의장 목록 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></div>
       </div>
       <form class="radd" id="radd" novalidate>
         <label class="f">강의장 이름<input id="ra-name" placeholder="예: 7강의실" autocomplete="off"></label>
@@ -190,7 +194,7 @@
       <div>
         <div class="card">
           <h3>데이터 보관</h3>
-          <p class="muted" style="margin:0" id="dataNote"></p>
+          <p class="muted" style="margin:0" id="dataNote" hidden></p><!-- 데이터 보관 설명: 화면에서 숨김(hidden을 지우면 다시 보임) -->
           <div class="dbtn">
             <button class="btn dlo" id="dSave">백업 파일 저장</button>
             <button class="btn" id="dCopy">백업 내용 복사</button>
@@ -208,12 +212,12 @@
         </div>
         <div class="card" id="viewCard">
           <h3>화면</h3>
-          <p class="muted" style="margin:0 0 12px">색상 테마와 휴대폰 화면 방식은 이 기기에만 저장됩니다.</p>
+          <!-- 설명 숨김: <p class="muted" style="margin:0 0 12px">색상 테마와 휴대폰 화면 방식은 이 기기에만 저장됩니다.</p> -->
           <div class="row" style="margin:0">
             <label class="f" style="margin:0;flex:1"><span>색상 테마</span><select id="theme2" aria-label="색상 테마"><option value="paper">페이퍼 (기본)</option><option value="mint">민트</option><option value="lavender">라벤더</option><option value="night">나이트</option><option value="indigo">인디고</option></select></label>
           </div>
           <div class="mobonly" style="margin-top:14px">
-            <p class="muted" style="margin:0 0 8px" id="deskNote">휴대폰에서는 화면 폭에 맞춘 구성으로 보입니다. PC와 같은 화면이 필요하면 ‘PC 화면으로 보기’를 누르세요(손가락으로 확대해서 봅니다).</p>
+            <!-- 설명 숨김: <p class="muted" style="margin:0 0 8px" id="deskNote">휴대폰에서는 화면 폭에 맞춘 구성으로 보입니다. PC와 같은 화면이 필요하면 ‘PC 화면으로 보기’를 누르세요(손가락으로 확대해서 봅니다).</p> -->
             <button type="button" class="btn" id="deskT">PC 화면으로 보기</button>
           </div>
         </div>
@@ -226,7 +230,7 @@
           <span class="muted" id="hcount"></span>
           <span class="sp"></span>
           <button class="btn sm" id="hSeed">기본 목록 다시 넣기</button>
-          <button type="button" class="btn ic cpy" id="hCopy" title="공휴일 목록 복사 · 엑셀에 붙여넣기" aria-label="공휴일 목록 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+          <span class="ur"><button type="button" class="btn ic" data-undo aria-label="되돌리기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button type="button" class="btn ic" data-redo aria-label="다시 실행"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button></span><button type="button" class="btn ic cpy" id="hCopy" title="공휴일 목록 복사 · 엑셀에 붙여넣기" aria-label="공휴일 목록 복사 (엑셀에 붙여넣기)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
         </div>
         <div class="add" style="margin-bottom:10px">
           <input type="date" id="hD" aria-label="공휴일 날짜">
