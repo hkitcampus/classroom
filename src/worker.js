@@ -66,14 +66,15 @@ async function check(env) {
       "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'courses' AND column_name = 'program_id') AS has_program, " +
       "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'courses' AND column_name = 'trainees') AS has_trainees, " +
       "(SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'hidden' AND table_name IN ('courses', 'programs', 'rooms')) = 3 AS has_hidden, " +
-      "to_regclass('public.programs') IS NOT NULL AS has_programs")]);
+      "to_regclass('public.programs') IS NOT NULL AS has_programs, " +
+      "to_regclass('public.course_room_moves') IS NOT NULL AS has_moves")]);
     out.DB_연결 = '성공';
     out.테이블 = ok[0]?.has_tables ? '있음' : '없음 (Neon SQL Editor에서 db/schema.sql을 실행하세요)';
-    const latest = ok[0]?.has_delivery && ok[0]?.has_program && ok[0]?.has_programs && ok[0]?.has_trainees && ok[0]?.has_hidden;
-    out.DB_구조 = !ok[0]?.has_tables ? '확인 안 함' : latest ? '최신 (목록 감추기·수강생·과정 정보 분리·대면/비대면 지원)' : '업데이트 필요 (db/migrate-005-hidden.sql 실행)';
+    const latest = ok[0]?.has_delivery && ok[0]?.has_program && ok[0]?.has_programs && ok[0]?.has_trainees && ok[0]?.has_hidden && ok[0]?.has_moves;
+    out.DB_구조 = !ok[0]?.has_tables ? '확인 안 함' : latest ? '최신 (강의장 변경·목록 감추기·수강생·과정 정보 분리·대면/비대면 지원)' : '업데이트 필요 (db/migrate-006-room-moves.sql 실행)';
     if (latest) {
       const [left] = await sql.transaction([sql.query('SELECT count(*)::int AS n FROM courses WHERE program_id IS NULL')]);
-      out.과정정보_연결 = left[0]?.n ? `연결 안 된 배정 ${left[0].n}개 (db/migrate-005-hidden.sql을 한 번 더 실행하세요)` : '모두 연결됨';
+      out.과정정보_연결 = left[0]?.n ? `연결 안 된 배정 ${left[0].n}개 (db/migrate-006-room-moves.sql을 한 번 더 실행하세요)` : '모두 연결됨';
     }
   } catch (e) {
     out.DB_연결 = '실패: ' + redact(e?.message || e, url).slice(0, 200);
