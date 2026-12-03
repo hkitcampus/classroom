@@ -44,7 +44,7 @@ const RSEED=[['1강의실',30,62,'401호'],['2강의실',40,80,'401호'],['3강�
 const COH=Array.from({length:20},(_,i)=>(i+1)+'회차');
 const num=v=>v===''||v==null||isNaN(+v)?'':+v;
 const SAMPLE=[
- ['생성형AI 사업개발자 과정','사업개발','8회차',640,8,0,'R1','2026-11-16',[],[]],
+ ['생성형AI 사업개발자 과정','사업개발','8회차',640,8,0,'R1','2026-11-16',[],[],'face',[{d:'2027-01-04',to:'',room:'R4',m:'1강의실 장비 교체'},{d:'2027-02-01',to:'',room:'R1',m:'1강의실 복귀'}]],
  ['UIUX PM(Product Manager) 과정','UIUX','7회차',640,8,1,'R2','2026-12-17',[],[]],
  ['UIUX PM(Product Manager) 과정','UIUX','6회차',640,8,2,'R3','2026-10-12',[{d:'2026-12-31',m:'종무식'}],[{d:'2026-12-24',h:4,m:'성탄 전날 단축',mode:'face'},{d:'2026-12-28',h:null,m:'원격 수업',mode:'online'},{d:'2026-12-29',h:null,m:'원격 수업',mode:'online'},{d:'2026-12-30',h:null,m:'원격 수업',mode:'online'}]],
  ['제약바이오 품질 및 데이터분석 전문가 과정','제약바이오','11회차',244,8,3,'R4','2026-11-16',[],[{d:'2026-12-19',h:8,m:'토요 보강'}]],
@@ -61,7 +61,7 @@ function fresh(withSample){
   if(withSample)for(const a of SAMPLE){
     let pg=byName.get(a[0]);
     if(!pg){const[biz,price]=SAMPLE_BIZ[a[1]]||['기타',null];pg={id:rid('P'),code:'P-'+String(byName.size+1).padStart(3,'0'),biz,name:a[0],short:a[1],total:a[3],price,ex:true};byName.set(a[0],pg);programs.push(pg)}
-    courses.push({id:uid(),pid:pg.id,trainees:18+(courses.length*5)%13,name:a[0],short:a[1],cohort:a[2],total:a[3],daily:a[4],color:COLORS[a[5]],room:a[6],start:a[7],offs:a[8],ovs:a[9].map(o=>({mode:'face',...o})),memo:'',ex:true,mode:a[10]||'face'});
+    courses.push({id:uid(),pid:pg.id,trainees:18+(courses.length*5)%13,name:a[0],short:a[1],cohort:a[2],total:a[3],daily:a[4],color:COLORS[a[5]],room:a[6],start:a[7],offs:a[8],ovs:a[9].map(o=>({mode:'face',...o})),mvs:a[11]||[],memo:'',ex:true,mode:a[10]||'face'});
   }
   return {v:5,
     rooms:RSEED.map(r=>({...r})),
@@ -85,11 +85,14 @@ function norm(o){
     courses:(o.courses||[]).filter(c=>c&&c.id).map(c=>({id:String(c.id),hidden:!!c.hidden,pid:typeof c.pid==='string'?c.pid:'',trainees:c.trainees==null||c.trainees===''||!isFinite(+c.trainees)?null:Math.max(0,Math.round(+c.trainees)),name:String(c.name||''),short:String(c.short||''),cohort:String(c.cohort||''),total:+c.total||0,daily:+c.daily||0,color:okColor(c.color),room:typeof c.room==='string'?c.room:'',start:isDate(c.start)?c.start:'',
       offs:(c.offs||[]).filter(x=>x&&isDate(x.d)).map(x=>({d:x.d,m:String(x.m||'')})),
       ovs:(c.ovs||[]).filter(x=>x&&isDate(x.d)).map(x=>({d:x.d,h:x.h===null||x.h===''||x.h===undefined?null:Math.max(0,+x.h||0),m:String(x.m||''),mode:x.mode==='online'?'online':'face'})),
+      mvs:(c.mvs||[]).filter(x=>x&&isDate(x.d)&&typeof x.room==='string'&&x.room).map(x=>({d:x.d,to:isDate(x.to)&&x.to>=x.d?x.to:'',room:x.room,m:String(x.m||'')})),
       memo:String(c.memo||''),ex:!!c.ex,mode:c.mode==='online'?'online':'face'})),
     holidays:(o.holidays||[]).filter(h=>h&&isDate(h.d)).map(h=>({d:h.d,n:String(h.n||'휴일')})),
     view:Object.assign({from:todayS.slice(0,7),months:0,temp:true,hideWe:false,cum:false,unused:false,colW:{},theme:'',csort:{k:'start',d:1},corder:[],psort:{k:'manual',d:1},porder:[]},o.view||{})};
   const ids=new Set([...s.rooms.map(r=>r.id),...s.temps.map(t=>t.id)]);
   s.courses.forEach(c=>{if(c.mode==='online'||(c.room&&!ids.has(c.room)))c.room=''});
+  // 강의장 변경은 운영 강의장으로만, 같은 시작일은 하나만 둡니다
+  {const real=new Set(s.rooms.map(r=>r.id));s.courses.forEach(c=>{c.mvs=c.mode==='online'?[]:[...new Map(c.mvs.filter(m=>real.has(m.room)).map(m=>[m.d,m])).values()].sort((a,b)=>a.d<b.d?-1:1)})}
   {const pids=new Set(s.programs.map(x=>x.id));s.courses.forEach(c=>{if(c.pid&&!pids.has(c.pid))c.pid=''})}
   hydrate(s);
   if(!/^\d{4}-\d{2}$/.test(s.view.from))s.view.from=todayS.slice(0,7);
@@ -139,20 +142,26 @@ function adopt(list,src){
 function save(){try{localStorage.setItem(VKEY,JSON.stringify(S.view))}catch(e){}}
 
 /* ---------- schedule engine ---------- */
-let HOL=new Map(),SCH=new Map(),OCC=new Map(),OFF=new Map(),LANES=[];
+let HOL=new Map(),SCH=new Map(),OCC=new Map(),OFF=new Map(),LANES=[],MOVED=new Set();
 const isOn=id=>typeof id==='string'&&/^ON\d+$/.test(id);
 const isWork=n=>{const w=dow(n);return w!==0&&w!==6&&!HOL.has(n)};
+// 강의장 변경: 시작일이 늦은 변경이 우선입니다. 운영 강의장에 배정된 대면 과정에만 적용됩니다
+const mvList=c=>c.mode!=='online'&&c.room&&!isT(c.room)&&c.mvs&&c.mvs.length?c.mvs.map(m=>({a:toN(m.d),b:m.to?toN(m.to):Infinity,room:m.room,m:m.m})).sort((x,y)=>x.a-y.a):[];
+const mvAt=(L,n)=>{let f=null;for(const m of L){if(m.a>n)break;if(n<=m.b)f=m}return f};
+const roomAt=(c,n,L=mvList(c))=>mvAt(L,n)?.room||c.room;
+// 연속한 같은 강의장 날짜를 한 구간으로 묶습니다 (현황표 화살표·목록 표기에 씀)
+function segsOf(r){const out=[];if(!r)return out;r.days.forEach((d,i)=>{const g=out.at(-1);if(g&&g.room===d.rm){g.b=d.n;g.j=i}else out.push({room:d.rm,a:d.n,b:d.n,i,j:i})});return out}
 function calc(c,st){
   const s=st!=null?st:(isDate(c.start)?toN(c.start):null),total=+c.total,daily=+c.daily;
   if(s==null||!(total>0)||!(daily>0))return null;
-  const off=new Set(c.offs.map(o=>toN(o.d))),ov=new Map(c.ovs.map(o=>[toN(o.d),o])),allOn=c.mode==='online';
+  const off=new Set(c.offs.map(o=>toN(o.d))),ov=new Map(c.ovs.map(o=>[toN(o.d),o])),allOn=c.mode==='online',L=mvList(c);
   const days=[],offs=[];let rem=total,cum=0,n=s,g=0;
   while(rem>1e-9&&g++<4000){
     let h=0,ex=false,on=allOn;
     if(off.has(n)){if(isWork(n))offs.push(n)}
     else if(ov.has(n)){const o=ov.get(n);h=o.h==null?daily:+o.h;ex=!isWork(n);if(o.mode==='online')on=true}
     else if(isWork(n))h=daily;
-    if(h>0){h=Math.min(h,rem);rem-=h;cum+=h;days.push({n,h,cum,ex,ov:ov.has(n),on})}
+    if(h>0){h=Math.min(h,rem);rem-=h;cum+=h;const m=mvAt(L,n);days.push({n,h,cum,ex,ov:ov.has(n),on,rm:m?m.room:c.room,mv:!!m})}
     n++;
   }
   if(!days.length||rem>1e-9)return null;
@@ -161,19 +170,25 @@ function calc(c,st){
 }
 function build(){
   HOL=new Map(S.holidays.map(h=>[toN(h.d),h.n]));
-  SCH=new Map();OCC=new Map();OFF=new Map();
+  SCH=new Map();OCC=new Map();OFF=new Map();MOVED=new Set();
   const put=(rid,c,r)=>{
     let m=OCC.get(rid);if(!m)OCC.set(rid,m=new Map());
     r.days.forEach((d,i)=>{let l=m.get(d.n);if(!l)m.set(d.n,l=[]);l.push({c,d,i,r})});
     let o=OFF.get(rid);if(!o)OFF.set(rid,o=new Map());
     r.offs.forEach(n=>{let l=o.get(n);if(!l)o.set(n,l=[]);l.push(c)});
   };
+  // 대면 과정은 날마다 그날의 강의장(강의장 변경 반영)에 담습니다
+  const putRooms=(c,r)=>{
+    r.days.forEach((d,i)=>{let m=OCC.get(d.rm);if(!m)OCC.set(d.rm,m=new Map());let l=m.get(d.n);if(!l)m.set(d.n,l=[]);l.push({c,d,i,r})});
+    const L=mvList(c);
+    r.offs.forEach(n=>{const rid=roomAt(c,n,L);let o=OFF.get(rid);if(!o)OFF.set(rid,o=new Map());let l=o.get(n);if(!l)o.set(n,l=[]);l.push(c)});
+  };
   const onl=[];
   for(const c of S.courses){
     const r=calc(c);SCH.set(c.id,r);
     if(!r)continue;
     if(c.mode==='online'){onl.push({c,r});continue}
-    if(c.room)put(c.room,c,r);
+    if(c.room){putRooms(c,r);if(segsOf(r).length>1)MOVED.add(c.id)}
   }
   // 비대면 과정은 겹치지 않게 줄(열)을 나눠 담습니다
   onl.sort((a,b)=>a.r.start-b.r.start||a.r.end-b.r.end);
@@ -181,15 +196,16 @@ function build(){
   for(const x of onl){let i=ends.findIndex(e=>e<x.r.start);if(i<0){i=ends.length;ends.push(0)}ends[i]=x.r.end;put('ON'+(i+1),x.c,x.r)}
   LANES=ends.map((_,i)=>({id:'ON'+(i+1),name:ends.length>1?'비대면 '+(i+1):'비대면'}));
 }
+// room 강의장에 넣었을 때 겹치는 대면 날. 강의장 변경이 적용된 날은 옮겨 간 강의장에서 따집니다
 function clash(room,r,ex,first){
-  const m=OCC.get(room),out=[];if(!m||!r)return out;
-  for(const d of r.days){if(d.on)continue;const l=m.get(d.n);if(!l)continue;const o=l.filter(e=>e.c.id!==ex&&!e.d.on);if(o.length){out.push({n:d.n,cs:o.map(e=>e.c)});if(first)break}}
+  const out=[];if(!r)return out;
+  for(const d of r.days){if(d.on)continue;const rid=d.mv?d.rm:room,l=OCC.get(rid)?.get(d.n);if(!l)continue;const o=l.filter(e=>e.c.id!==ex&&!e.d.on);if(o.length){out.push({n:d.n,cs:o.map(e=>e.c),room:rid});if(first)break}}
   return out;
 }
-function clashText(cl){
+function clashText(cl,base){
   const g=new Map();
-  for(const x of cl)for(const c of x.cs){const v=g.get(c.id)||{c,a:x.n,b:x.n,k:0};v.b=x.n;v.k++;g.set(c.id,v)}
-  return[...g.values()].map(v=>`${esc(lab(v.c))} ${md(v.a)}~${md(v.b)} (${v.k}일)`).join(', ');
+  for(const x of cl)for(const c of x.cs){const k=c.id+'|'+x.room,v=g.get(k)||{c,room:x.room,a:x.n,b:x.n,k:0};v.b=x.n;v.k++;g.set(k,v)}
+  return[...g.values()].map(v=>`${base&&v.room!==base?esc(rname(v.room))+' · ':''}${esc(lab(v.c))} ${md(v.a)}~${md(v.b)} (${v.k}일)`).join(', ');
 }
 function fit(c,room){
   if(!isDate(c.start))return null;let s=toN(c.start);
@@ -197,7 +213,10 @@ function fit(c,room){
   return null;
 }
 const rname=id=>id?((S.rooms.find(r=>r.id===id)||S.temps.find(t=>t.id===id))?.name||'미배정'):'미배정';
-const placeOf=c=>c.mode==='online'?'비대면':rname(c.room);
+const placeOf=c=>{if(c.mode==='online')return'비대면';const g=segsOf(SCH.get(c.id));return g.length>1?g.map(x=>rname(x.room)).join(' → '):rname(c.room)};
+// 강의장 변경 경로: 1강의실 → 4강의실(01.04~) → 1강의실(02.01~)
+const placeLong=c=>c.mode==='online'?'비대면':segsOf(SCH.get(c.id)).length>1?moveText(c):rname(c.room);
+const moveText=(c,r=SCH.get(c.id))=>segsOf(r).map((x,i)=>i?`${rname(x.room)}(${md(x.a)}~)`:rname(x.room)).join(' → ');
 const kindOf=c=>c.mode==='online'?['비대면','md-on']:c.ovs.some(o=>o.mode==='online')?['병행','md-mix']:['대면','md-face'];
 function status(c){
   const r=SCH.get(c.id);
@@ -267,12 +286,14 @@ function cell(r,n,t0,o0){
     const face=l.filter(e=>!e.d.on);
     if(face.length>1){const nm=face.map(e=>lab(e.c)).join(' / ');return`<td class="${base} x" data-c="${face[0].c.id}" title="${esc('대면 과정 중복: '+nm)}"><div class="ci"><span class="nm">중복 · ${esc(face.map(e=>e.c.short||e.c.name).join(' / '))}</span></div></td>`}
     const e=face[0]||l[0],rest=l.filter(x=>x!==e),c=e.c,d=e.d,last=e.r.days.length-1,st=e.i===0,en=e.i===last,chg=d.h!==+c.daily,dOn=d.on&&!on;
-    let nm=esc(c.short||c.name);if(st)nm='▶ '+nm+(c.cohort?' '+esc(c.cohort):'');else if(en)nm+=' 종료';
+    const mvd=MOVED.has(c.id),pv=e.r.days[e.i-1],nx=e.r.days[e.i+1],mIn=mvd&&!st&&pv&&pv.rm!==d.rm,mOut=mvd&&!en&&nx&&nx.rm!==d.rm;
+    let nm=esc(c.short||c.name);if(st)nm='▶ '+nm+(c.cohort?' '+esc(c.cohort):'');else if(mIn)nm='↪ '+nm+(c.cohort?' '+esc(c.cohort):'');else if(en)nm+=' 종료';
     const bd=S.view.cum?`${fh(d.cum)}/${fh(c.total)}`:fh(d.h);
     let tip=`${c.name}${c.cohort?' '+c.cohort:''}${d.on?' · 비대면':' · 대면'}\n${e.i+1}일차 / ${last+1}일 · ${fh(d.h)}시간 (누적 ${fh(d.cum)}/${fh(c.total)})\n${dot(toS(e.r.start))} ~ ${dot(toS(e.r.end))}${d.ex?'\n주말·공휴일 보강':''}`;
+    if(mvd)tip+=`\n강의장 변경: ${moveText(c,e.r)}${mIn?`\n${rname(pv.rm)}에서 옮겨 온 첫날`:''}${mOut?`\n다음 훈련일(${md(nx.n)})부터 ${rname(nx.rm)}`:''}\n마우스를 올리면 이어지는 강의장을 화살표로 보여 줍니다`;
     for(const x of rest)tip+=`\n\n같은 날: ${lab(x.c)} · ${x.d.on?'비대면':'대면'} ${fh(x.d.h)}시간`;
-    const tags=(dOn?'<i class="tg tgo">비대면</i>':'')+(d.ex?'<i class="tg">보강</i>':'')+rest.map(x=>`<i class="tg tgo" style="--c:${x.c.color}">+${esc(x.c.short||x.c.name)}${x.d.on&&!on?' 비대면':''}</i>`).join('');
-    return`<td class="${base} k${dOn?' onl':''}${st?' st':''}${en?' en':''}" style="--c:${c.color}" data-c="${c.id}" title="${esc(tip)}"><div class="ci"><span class="nm">${nm}</span>${tags}<span class="hb${chg?' chg':''}">${bd}</span></div></td>`;
+    const tags=(mOut?`<i class="tg tgm">→${esc(rname(nx.rm))}</i>`:'')+(dOn?'<i class="tg tgo">비대면</i>':'')+(d.ex?'<i class="tg">보강</i>':'')+rest.map(x=>`<i class="tg tgo" style="--c:${x.c.color}">+${esc(x.c.short||x.c.name)}${x.d.on&&!on?' 비대면':''}</i>`).join('');
+    return`<td class="${base} k${dOn?' onl':''}${st?' st':''}${en?' en':''}${mIn?' mvin':''}${mOut?' mvout':''}" style="--c:${c.color}" data-c="${c.id}" title="${esc(tip)}"><div class="ci"><span class="nm">${nm}</span>${tags}<span class="hb${chg?' chg':''}">${bd}</span></div></td>`;
   }
   const o=OFF.get(r.id)?.get(n);
   if(o&&o.length){const c=o[0],m=c.offs.find(x=>x.d===toS(n))?.m||'';return`<td class="${base} off" style="--c:${c.color}" data-c="${c.id}" title="${esc(lab(c)+' 휴강'+(m?' · '+m:''))}"><div class="ci"><span class="nm">휴강 · ${esc(m||c.short||c.name)}</span></div></td>`}
@@ -313,9 +334,27 @@ function renderGrid(){
     h+='</tr>';
   }
   colRules();
-  const g=$('#grid');g.innerHTML=h+'</tbody>';hovTr=null;
+  flowOff();const g=$('#grid');g.innerHTML=h+'</tbody>';hovTr=null;
   updSticky();
   cacheRows();scrollToN(topN);gw.scrollLeft=sl;
+}
+// 강의장 변경 과정에 마우스를 올리면 그 과정만 또렷하게 두고, 강의장이 바뀌는 곳을 점선 화살표로 잇습니다
+let FLOW=null;
+function flowOff(){if(FLOW==null)return;FLOW=null;const g=$('#grid');g.classList.remove('flowing');g.querySelectorAll('td.lk').forEach(t=>t.classList.remove('lk'));const f=$('#flow');if(f)f.innerHTML=''}
+function flowOn(id){
+  if(FLOW===id)return;flowOff();const r=SCH.get(id);if(!r)return;FLOW=id;
+  const g=$('#grid'),gw=$('#gw');g.classList.add('flowing');g.querySelectorAll(`td[data-c="${id}"]`).forEach(t=>t.classList.add('lk'));
+  let f=$('#flow');if(!f){f=document.createElementNS('http://www.w3.org/2000/svg','svg');f.id='flow';f.setAttribute('aria-hidden','true');gw.appendChild(f)}
+  f.setAttribute('width',g.offsetWidth);f.setAttribute('height',g.offsetHeight);
+  const col=new Map(curCols.map((x,i)=>[x.id,i+3])),at=(n,rid)=>{const tr=g.querySelector(`tbody tr[data-n="${n}"]`),k=col.get(rid);return tr&&k!=null?tr.children[k]:null};
+  const B=gw.getBoundingClientRect(),ox=gw.scrollLeft-B.left-gw.clientLeft,oy=gw.scrollTop-B.top-gw.clientTop,sg=segsOf(r);
+  let p='';
+  for(let k=1;k<sg.length;k++){
+    const A=at(sg[k-1].b,sg[k-1].room),Z=at(sg[k].a,sg[k].room);if(!A||!Z)continue;
+    const a=A.getBoundingClientRect(),z=Z.getBoundingClientRect(),x1=a.left+a.width/2+ox,y1=a.bottom+oy-6,x2=z.left+z.width/2+ox,y2=z.top+oy+6,dy=Math.max(26,(y2-y1)/2);
+    p+=`<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}C${x1.toFixed(1)} ${(y1+dy).toFixed(1)} ${x2.toFixed(1)} ${(y2-dy).toFixed(1)} ${x2.toFixed(1)} ${(y2-1).toFixed(1)}" marker-end="url(#fla)"/><circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="3.5"/>`;
+  }
+  f.innerHTML=`<defs><marker id="fla" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>${p}`;
 }
 function cacheRows(){
   const g=$('#grid'),gw=$('#gw');if(!g.tHead)return;theadH=g.tHead.offsetHeight;
@@ -395,7 +434,7 @@ function renderCourses(){
   const all=courseRows(),rows=all.filter(o=>!o.c.hidden),hrows=all.filter(o=>o.c.hidden);
   const th=(k,t,cl='')=>{const on=cs.k===k,dir=on?(cs.d>0?'up':'dn'):'';return `<th${cl?` class="${cl}"`:''}${on?` aria-sort="${cs.d>0?'ascending':'descending'}"`:''}><button type="button" class="sh ${dir}" data-sk="${k}" title="${t} ${on&&cs.d>0?'내림차순':'오름차순'}으로 정렬">${t}<span class="ar" aria-hidden="true"></span></button></th>`};
   $('#cth').innerHTML=`<tr><th aria-label="순서"></th>${th('name','과정명')}${th('cohort','회차')}<th>방식</th>${th('trainees','수강생','num')}${th('daily','1일','num')}${th('room','강의장')}${th('start','시작일')}${th('end','종료일')}<th class="num">훈련일</th><th>예외</th>${th('status','상태')}${th('fee','훈련비','num')}<th></th></tr>`;
-  const ctr=({c,r,s,p})=>`<tr data-c="${c.id}"${c.hidden?' class="hid"':''}><td class="hd">${c.hidden?'':`<button type="button" class="hdl" aria-label="순서 옮기기: ${esc(c.name)} (위·아래 화살표 키)" title="끌어서 순서 바꾸기"><i></i></button>`}</td><td><div><b><span class="cd" style="--c:${c.color}"></span>${esc(c.name)}</b>${c.ex?'<span class="exm">예시</span>':''}${p?'':'<span class="exm">과정 정보 없음</span>'}<small>${p?`<span class="biz">${esc(p.biz)}</span>`:''}${esc(c.short)}${p?` · ${fh(p.total)}시간`:''}</small></div></td><td>${esc(c.cohort)}</td><td><span class="pill ${kindOf(c)[1]}">${kindOf(c)[0]}</span></td><td class="num">${c.trainees!=null?c.trainees+'명':'—'}</td><td class="num">${fh(c.daily)}</td><td>${esc(placeOf(c))}</td><td class="nw">${r?dot(toS(r.start)):'—'}</td><td class="nw">${r?dot(toS(r.end)):'—'}</td><td class="num">${r?r.days.length+'일':'—'}</td><td class="exc">${c.offs.length||c.ovs.length?`휴강 ${c.offs.length}<br>특정일 ${c.ovs.length}`:'—'}</td><td><span class="pill ${s[1]}">${s[0]}</span></td><td class="num">${(f=>f.ok?`<button type="button" class="lnk" data-fee>${wonT(f.total)}</button><small>${f.biz} · ${f.simple?'총액':f.rows.length+'회 지급'}</small>`:`<span class="muted">${f.na?'—':esc(f.note)}</span>`)(feeOf(c,r))}</td><td class="act"><button class="btn sm" data-ed>편집</button><button class="btn sm" data-dup>복제</button>${hideBtn(c,lab(c))}<button class="btn sm dng" data-del>삭제</button></td></tr>`;
+  const ctr=({c,r,s,p})=>`<tr data-c="${c.id}"${c.hidden?' class="hid"':''}><td class="hd">${c.hidden?'':`<button type="button" class="hdl" aria-label="순서 옮기기: ${esc(c.name)} (위·아래 화살표 키)" title="끌어서 순서 바꾸기"><i></i></button>`}</td><td><div><b><span class="cd" style="--c:${c.color}"></span>${esc(c.name)}</b>${c.ex?'<span class="exm">예시</span>':''}${p?'':'<span class="exm">과정 정보 없음</span>'}<small>${p?`<span class="biz">${esc(p.biz)}</span>`:''}${esc(c.short)}${p?` · ${fh(p.total)}시간`:''}</small></div></td><td>${esc(c.cohort)}</td><td><span class="pill ${kindOf(c)[1]}">${kindOf(c)[0]}</span></td><td class="num">${c.trainees!=null?c.trainees+'명':'—'}</td><td class="num">${fh(c.daily)}</td><td>${(g=>g.length>1?`${esc(rname(g[0].room))}<small class="mvn" title="${esc(moveText(c,r))}">변경 ${g.length-1}회</small>`:esc(placeOf(c)))(c.mode==='online'?[]:segsOf(r))}</td><td class="nw">${r?dot(toS(r.start)):'—'}</td><td class="nw">${r?dot(toS(r.end)):'—'}</td><td class="num">${r?r.days.length+'일':'—'}</td><td class="exc">${c.offs.length||c.ovs.length||c.mvs.length?`휴강 ${c.offs.length}<br>특정일 ${c.ovs.length}${c.mvs.length?`<br>변경 ${c.mvs.length}`:''}`:'—'}</td><td><span class="pill ${s[1]}">${s[0]}</span></td><td class="num">${(f=>f.ok?`<button type="button" class="lnk" data-fee>${wonT(f.total)}</button><small>${f.biz} · ${f.simple?'총액':f.rows.length+'회 지급'}</small>`:`<span class="muted">${f.na?'—':esc(f.note)}</span>`)(feeOf(c,r))}</td><td class="act"><button class="btn sm" data-ed>편집</button><button class="btn sm" data-dup>복제</button>${hideBtn(c,lab(c))}<button class="btn sm dng" data-del>삭제</button></td></tr>`;
   $('#ctb').innerHTML=(rows.length?rows.map(ctr).join(''):`<tr><td colspan="14" class="emp">${S.courses.length?'조건에 맞는 과정이 없습니다.':S.programs.length?'배정된 과정이 없습니다. ‘과정 배정’으로 시작하세요.':'먼저 ‘과정 정보’에서 과정을 등록한 뒤 ‘과정 배정’을 누르세요.'}</td></tr>`)+hidRow(hrows.length,'c','과정',14)+(SHOWH.c?hrows.map(ctr).join(''):'');
   $('#ccount').textContent=`${rows.length}개 / 전체 ${S.courses.length}개${hrows.length?` · 숨김 ${hrows.length}개`:''} · ${sortLabel()}`;
   $('#cMan').setAttribute('aria-pressed',String(cs.k==='manual'));
@@ -415,7 +454,7 @@ async function copyAOA(rows,what){
   copyText(tsv,what);
 }
 function coursesAOA(){return[['사업명','과정명','현황표용','회차','방식','수강생','1일 훈련시간','훈련시간','강의장','시작일','종료일','훈련일','휴강일','특정일','상태','단가(원)','훈련비(원)','지급'],
-  ...courseRows().filter(o=>SHOWH.c||!o.c.hidden).map(({c,r,s,p})=>{const f=feeOf(c,r);return[p?.biz||'',c.name,c.short,c.cohort,kindOf(c)[0],c.trainees??'',c.daily,c.total,placeOf(c),r?toS(r.start):(c.start||''),r?toS(r.end):'',r?r.days.length:'',c.offs.length,c.ovs.length,s[0],p?.price??'',f.ok?f.total:'',f.ok?(f.simple?'총액':f.rows.length+'회'):f.note]})]}
+  ...courseRows().filter(o=>SHOWH.c||!o.c.hidden).map(({c,r,s,p})=>{const f=feeOf(c,r);return[p?.biz||'',c.name,c.short,c.cohort,kindOf(c)[0],c.trainees??'',c.daily,c.total,placeLong(c),r?toS(r.start):(c.start||''),r?toS(r.end):'',r?r.days.length:'',c.offs.length,c.ovs.length,s[0],p?.price??'',f.ok?f.total:'',f.ok?(f.simple?'총액':f.rows.length+'회'):f.note]})]}
 function programsAOA(){return[['사업명','과정명','현황표용','훈련시간','단가(원)','배정 수'],...programRows().filter(x=>SHOWH.p||!x.hidden).map(x=>[x.biz,x.name,x.short||x.name,x.total,x.price??'',runsOf(x.id).length])]}
 function roomsAOA(){return[['순서','강의장 이름','정원','면적(㎡)','호실','배정 과정'],...S.rooms.filter(r=>SHOWH.r||!r.hidden).map((r,i)=>{const u=roomUse(r.id);return[i+1,r.name,r.cap===''?'':+r.cap,r.area===''?'':+r.area,r.ho,[u.run?`운영 중 ${u.run}`:'',u.plan?`예정 ${u.plan}`:'',u.end?`종료 ${u.end}`:''].filter(Boolean).join(' · ')||'없음']})]}
 function holidaysAOA(){return[['날짜','요일','이름'],...S.holidays.filter(h=>h.d.startsWith(hy)).sort((a,b)=>a.d<b.d?-1:1).map(h=>[h.d,WK[dow(toN(h.d))],h.n])]}
@@ -591,7 +630,7 @@ async function bulk(tid,rid){
 
 /* ---------- rooms ---------- */
 let editRoom=null;
-function roomUse(id){let run=0,plan=0,end=0;for(const c of S.courses){if(c.room!==id)continue;const r=SCH.get(c.id);if(!r)continue;if(r.end<TODAY)end++;else if(r.start>TODAY)plan++;else run++}return{run,plan,end}}
+function roomUse(id){let run=0,plan=0,end=0;for(const c of S.courses){const r=SCH.get(c.id);if(c.room!==id&&!(r&&c.mode!=='online'&&r.days.some(d=>d.rm===id)))continue;if(!r)continue;if(r.end<TODAY)end++;else if(r.start>TODAY)plan++;else run++}return{run,plan,end}}
 function renderRooms(){
   const cap=S.rooms.reduce((a,r)=>a+(+r.cap||0),0),area=S.rooms.reduce((a,r)=>a+(+r.area||0),0);
   $('#rsum').innerHTML=`<div><b>${S.rooms.length}</b><span>강의장</span></div><div><b>${cap}</b><span>총 정원(명)</span></div><div><b>${fh(area)}</b><span>총 면적(㎡)</span></div>`;
@@ -635,7 +674,7 @@ function nextColor(){const u=new Map(COLORS.map(c=>[c,0]));S.courses.forEach(c=>
 function openEditor(id,preset,copy){
   if(copy){E=copy;isNew=true}
   else if(id){const c=S.courses.find(x=>x.id===id);if(!c)return;E=JSON.parse(JSON.stringify(c));isNew=false}
-  else{E={id:uid(),pid:'',trainees:null,name:'',short:'',cohort:'',total:0,daily:8,color:nextColor(),room:preset?.room||'',start:preset?.start||'',offs:[],ovs:[],memo:'',ex:false,mode:preset?.mode==='online'?'online':'face'};isNew=true}
+  else{E={id:uid(),pid:'',trainees:null,name:'',short:'',cohort:'',total:0,daily:8,color:nextColor(),room:preset?.room||'',start:preset?.start||'',offs:[],ovs:[],mvs:[],memo:'',ex:false,mode:preset?.mode==='online'?'online':'face'};isNew=true}
   const roomOpts=`<option value="">미배정</option><optgroup label="운영 강의장">${S.rooms.map(r=>`<option value="${r.id}">${esc(r.name)}${r.cap!==''?` (정원 ${r.cap}명)`:''}</option>`).join('')}</optgroup>${S.temps.length?`<optgroup label="임시 강의장">${S.temps.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</optgroup>`:''}`;
   const d=$('#dlg');
   d.innerHTML=`<form id="ef" novalidate>
@@ -666,9 +705,10 @@ function openEditor(id,preset,copy){
     </fieldset>
     <fieldset><legend>특정일 교육시간·방식</legend>
       <ul class="xl" id="v-list"></ul>
-      <div class="add"><input type="date" id="v-from" aria-label="시작일"><span>~</span><input type="date" id="v-to" aria-label="종료일(선택)"><span class="u"><input type="number" id="v-h" min="0" max="24" step="0.5" inputmode="decimal" placeholder="기본" aria-label="교육시간(비우면 1일 훈련시간)" style="width:5.5em"><i>시간</i></span><select id="v-mode" aria-label="교육 방식"><option value="face">대면</option><option value="online">비대면</option></select><input id="v-memo" class="grow" placeholder="사유" aria-label="사유"><button type="button" class="btn sm" id="v-add">추가</button></div>
-      <p class="hint">기간으로 넣으면 그 안의 평일만 등록합니다. 시간을 비우면 1일 훈련시간을 그대로 씁니다. 주말·공휴일 하루만 넣으면 보강일이 되고, 0시간은 휴강과 같습니다.</p>
-      <p class="hint" id="v-mode-h">일부 날을 비대면으로 지정하면 대면·비대면 병행 과정이 됩니다. 비대면인 날은 같은 강의장에 다른 과정이 있어도 배정할 수 있습니다.</p>
+      <div class="add"><input type="date" id="v-from" aria-label="시작일"><span>~</span><input type="date" id="v-to" aria-label="종료일(선택)"><span class="u" id="v-h-w"><input type="number" id="v-h" min="0" max="24" step="0.5" inputmode="decimal" placeholder="기본" aria-label="교육시간(비우면 1일 훈련시간)" style="width:5.5em"><i>시간</i></span><select id="v-mode" aria-label="교육 방식"><option value="face">대면</option><option value="online">비대면</option><option value="move">변경</option></select><select id="v-room" aria-label="옮겨 갈 강의장" hidden>${S.rooms.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select><label class="vend" id="v-end-w" hidden><input type="checkbox" id="v-end">과정 끝까지</label><input id="v-memo" class="grow" placeholder="사유" aria-label="사유"><button type="button" class="btn sm" id="v-add">추가</button></div>
+      <p class="hint" id="v-ov-h">기간으로 넣으면 그 안의 평일만 등록합니다. 시간을 비우면 1일 훈련시간을 그대로 씁니다. 주말·공휴일 하루만 넣으면 보강일이 되고, 0시간은 휴강과 같습니다.</p>
+      <p class="hint" id="v-mode-h">일부 날을 비대면으로 지정하면 대면·비대면 병행 과정이 됩니다. 비대면인 날은 같은 강의장에 다른 과정이 있어도 배정할 수 있습니다. ‘변경’은 과정 중간에 강의장을 옮길 때 씁니다.</p>
+      <p class="hint" id="v-move-h" hidden><b>변경</b>: 고른 날부터 다른 강의장에서 진행합니다. 하루만 옮기면 시작일만, 기간이면 끝나는 날까지 넣고, 그 뒤로 계속 옮기면 ‘과정 끝까지’를 고르세요. 여러 번 바꿀 수 있고, 날짜가 겹치면 나중에 시작하는 변경이 적용됩니다.</p>
     </fieldset>
   </div></div>
   <div class="ef">${isNew?'':'<button type="button" class="btn dng" id="e-del">삭제</button><button type="button" class="btn" id="e-dup">복제</button>'}<span class="sp"></span><span class="err" id="e-err"></span><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn pri">저장</button></div>
@@ -709,8 +749,15 @@ function applyProgram(pid){
 function dupRun(){return E.pid&&E.cohort?S.courses.find(c=>c.id!==E.id&&c.pid===E.pid&&c.cohort===E.cohort):null}
 function checkDup(){const d=dupRun(),el=$('#f-dup');if(!el)return d;el.hidden=!d;if(d){const r=SCH.get(d.id);el.textContent=`이미 등록된 회차입니다: ${lab(d)} (${r?dot(toS(r.start))+' ~ '+dot(toS(r.end)):'일정 미정'}${d.room||d.mode==='online'?' · '+placeOf(d):''}). 다른 회차를 고르세요.`}return d}
 function paintMode(){
-  const on=E.mode==='online';$('#f-room-w').hidden=on;$('#f-room-on').hidden=!on;$('#v-mode').hidden=on;$('#v-mode-h').hidden=on;
+  const on=E.mode==='online';$('#f-room-w').hidden=on;$('#f-room-on').hidden=!on;$('#v-mode').hidden=on;$('#v-mode-h').hidden=on;paintVMode();
   $('#f-mode-h').textContent=on?'비대면 과정은 강의장 없이 진행하며 현황표의 ‘비대면’ 열에 표시됩니다. 과정 전체가 비대면입니다.':'대면 과정끼리는 같은 날 같은 강의장에 배정할 수 없습니다. 일부 날만 비대면으로 하려면 ‘특정일 교육시간·방식’에서 지정하세요.';
+}
+function paintVMode(){
+  const m=$('#v-mode');if(!m)return;if(E.mode==='online'&&m.value==='move')m.value='face';
+  const mv=m.value==='move',end=$('#v-end').checked;
+  if(mv&&$('#v-room').value===E.room){const o=S.rooms.find(x=>x.id!==E.room);if(o)$('#v-room').value=o.id}
+  $('#v-h-w').hidden=mv;$('#v-ov-h').hidden=mv;$('#v-room').hidden=!mv;$('#v-end-w').hidden=!mv;$('#v-move-h').hidden=!mv;$('#v-to').disabled=mv&&end;
+  $('#v-to').setAttribute('aria-label',mv?'옮기는 마지막 날(선택)':'종료일(선택)');$('#v-memo').placeholder=mv?'사유 (예: 장비 교체)':'사유';
 }
 function paintSw(){$$('#dlg .swb').forEach(b=>b.classList.toggle('on',b.dataset.col===E.color));$('#f-col').value=E.color}
 function readE(){const px=S.programs.find(y=>y.id===$('#f-pid').value);E.pid=px?px.id:'';if(px){E.name=px.name;E.short=px.short;E.total=px.total}{const tv=$('#f-tr').value.trim();E.trainees=tv===''?null:+tv}E.cohort=$('#f-cohort').value;E.daily=parseFloat($('#f-daily').value)||0;E.mode=$('#dlg input[name=f-mode]:checked')?.value==='online'?'online':'face';E.room=E.mode==='online'?'':$('#f-room').value;E.start=$('#f-start').value;E.memo=$('#f-memo').value}
@@ -726,12 +773,13 @@ function updateRes(){
   else{
     const ex=r.days.filter(d=>d.ex).length,chg=r.days.filter(d=>!d.ex&&d.ov&&d.h!==E.daily).length,onDays=r.days.filter(d=>d.on).length,last=r.days[r.days.length-1];
     const kind=online?'비대면':onDays?'대면·비대면 병행':'대면';
-    h=`<div class="per"><span>${ymdw(toS(r.start))}</span><span class="ar">→</span><span>${ymdw(toS(r.end))}</span></div><div class="rs"><span>방식 <b>${kind}</b></span><span><b>${r.days.length}</b>일 훈련</span><span><b>${fh(r.total)}</b>시간</span>${!online&&onDays?`<span>비대면 <b>${onDays}</b>일</span>`:''}<span>휴강 <b>${r.offs.length}</b>일</span><span>시간 변경 <b>${chg}</b>일</span><span>보강 <b>${ex}</b>일</span></div>`;
+    h=`<div class="per"><span>${ymdw(toS(r.start))}</span><span class="ar">→</span><span>${ymdw(toS(r.end))}</span></div><div class="rs"><span>방식 <b>${kind}</b></span><span><b>${r.days.length}</b>일 훈련</span><span><b>${fh(r.total)}</b>시간</span>${!online&&onDays?`<span>비대면 <b>${onDays}</b>일</span>`:''}<span>휴강 <b>${r.offs.length}</b>일</span><span>시간 변경 <b>${chg}</b>일</span><span>보강 <b>${ex}</b>일</span>${segsOf(r).length>1?`<span>강의장 변경 <b>${segsOf(r).length-1}</b>회</span>`:''}</div>`;
+    if(segsOf(r).length>1)h+=`<p class="hint">강의장: ${esc(moveText(E,r))}</p>`;
     if(toN(E.start)!==r.start)h+=`<p class="hint">입력한 시작일(${ymdw(E.start)})이 훈련일이 아니어서 다음 훈련일인 ${ymdw(toS(r.start))}부터 계산했습니다.</p>`;
     if(!last.ov&&last.h!==E.daily)h+=`<p class="hint">마지막 날은 남은 ${fh(last.h)}시간만 진행합니다.</p>`;
     if(online)h+='<p class="okt">비대면 과정이라 강의장 겹침을 따지지 않습니다.</p>';
     else{
-      if(E.room){const cl=clash(E.room,r,E.id);h+=cl.length?`<p class="warn">${esc(rname(E.room))}에서 다른 대면 과정과 ${cl.length}일 겹칩니다${isT(E.room)?'':' (이대로는 저장할 수 없음)'}: ${clashText(cl)}</p>`:`<p class="okt">${esc(rname(E.room))}에 겹치는 대면 일정이 없습니다${onDays?' (비대면인 날은 겹쳐도 됩니다)':''}.</p>`}
+      if(E.room){const cl=clash(E.room,r,E.id),where=esc(rname(E.room))+(r.days.some(d=>d.mv&&d.rm!==E.room)?'·변경 강의장':'');h+=cl.length?`<p class="warn">${where}에서 다른 대면 과정과 ${cl.length}일 겹칩니다${isT(E.room)?'':' (이대로는 저장할 수 없음)'}: ${clashText(cl,E.room)}</p>`:`<p class="okt">${where}에 겹치는 대면 일정이 없습니다${onDays?' (비대면인 날은 겹쳐도 됩니다)':''}.</p>`}
       if(!E.room||isT(E.room))h+=`<div class="cmp">운영 강의장 비교 ${S.rooms.map(rm=>{const k=clash(rm.id,r,E.id).length;return`<span class="chip ${k?'bad':'good'}">${esc(rm.name)} ${k?k+'일 겹침':'가능'}</span>`}).join('')}</div>`;
     }
   }
@@ -741,7 +789,11 @@ function updateRes(){
   OG=grp(E.offs,(a,b)=>a.m===b.m);
   $('#o-list').innerHTML=OG.length?OG.map((g,i)=>{const note=g.it.every(o=>!isWork(toN(o.d)))?'원래 쉬는 날':r&&g.it.every(o=>!inSpan(o.d))?'기간 밖':'';return`<li class="${note?'out':''}"><span class="dt">${range(g)}</span><span class="mm">${esc(g.it[0].m)}${note?`<em>${note}</em>`:''}</span><button type="button" class="btn sm" data-og="${i}">삭제</button></li>`}).join(''):'<li class="emp">없음</li>';
   VG=grp(E.ovs,(a,b)=>a.m===b.m&&a.mode===b.mode&&String(a.h)===String(b.h));
-  $('#v-list').innerHTML=VG.length?VG.map((g,i)=>{const o=g.it[0],note=r&&g.it.every(x=>!inSpan(x.d))?'기간 밖':g.it.length===1&&!isWork(toN(o.d))&&o.h!==0?'보강':'';return`<li class="${note==='기간 밖'?'out':''}"><span class="dt">${range(g)}</span><span class="hh">${o.h==null?'기본 '+fh(E.daily):fh(o.h)}시간</span>${!online&&o.mode==='online'?'<i class="tg tgo">비대면</i>':''}<span class="mm">${esc(o.m)}${note?`<em>${note}</em>`:''}</span><button type="button" class="btn sm" data-vg="${i}">삭제</button></li>`}).join(''):'<li class="emp">없음</li>';
+  const vItems=VG.map((g,i)=>{const o=g.it[0],note=r&&g.it.every(x=>!inSpan(x.d))?'기간 밖':g.it.length===1&&!isWork(toN(o.d))&&o.h!==0?'보강':'';return{d:o.d,h:`<li class="${note==='기간 밖'?'out':''}"><span class="dt">${range(g)}</span><span class="hh">${o.h==null?'기본 '+fh(E.daily):fh(o.h)}시간</span>${!online&&o.mode==='online'?'<i class="tg tgo">비대면</i>':''}<span class="mm">${esc(o.m)}${note?`<em>${note}</em>`:''}</span><button type="button" class="btn sm" data-vg="${i}">삭제</button></li>`}});
+  {const L=mvList(E);E.mvs.forEach((m,i)=>{const k=r&&L.length?r.days.filter(d=>d.mv&&mvAt(L,d.n)?.a===toN(m.d)).length:0,note=online?'비대면 과정은 적용 안 됨':!E.room||isT(E.room)?'운영 강의장 배정 후 적용':r&&!k?(toN(m.d)>r.end||(m.to&&toN(m.to)<r.start)?'기간 밖':'다른 변경에 가려짐'):'';
+    vItems.push({d:m.d,h:`<li class="${note?'out':''}"><span class="dt">${ymdw(m.d)}${m.to?(m.to!==m.d?' ~ '+ymdw(m.to):''):' ~ 과정 끝까지'}</span><span class="hh">→ ${esc(rname(m.room))}${k?` · ${k}일`:''}</span><i class="tg tgm">변경</i><span class="mm">${esc(m.m)}${note?`<em>${note}</em>`:''}</span><button type="button" class="btn sm" data-mvd="${i}">삭제</button></li>`})})}
+  vItems.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+  $('#v-list').innerHTML=vItems.length?vItems.map(x=>x.h).join(''):'<li class="emp">없음</li>';
 }
 function addOff(){
   const a=$('#o-from').value,b=$('#o-to').value||a,m=$('#o-memo').value.trim();
@@ -752,7 +804,21 @@ function addOff(){
   for(const d of ds){E.offs=E.offs.filter(o=>o.d!==d);E.ovs=E.ovs.filter(o=>o.d!==d);E.offs.push({d,m})}
   E.offs.sort((p,q)=>p.d<q.d?-1:1);$('#o-from').value=$('#o-to').value=$('#o-memo').value='';eErr('');updateRes();
 }
+// 강의장 변경 추가: {d 시작일, to 끝나는 날('' = 과정 끝까지), room 옮겨 갈 강의장, m 사유}
+function addMove(){
+  const a=$('#v-from').value,toEnd=$('#v-end').checked,b=toEnd?'':($('#v-to').value||a),room=$('#v-room').value,m=$('#v-memo').value.trim();
+  if(!E.room||isT(E.room))return eErr('강의장 변경은 운영 강의장에 배정한 뒤에 넣을 수 있습니다');
+  if(!isDate(a))return eErr('옮기는 날을 고르세요');
+  if(b&&b<a)return eErr('옮기는 마지막 날이 시작일보다 빠릅니다');
+  if(b&&toN(b)-toN(a)>730)return eErr('기간은 2년 이내로 넣어 주세요');
+  if(!S.rooms.some(r=>r.id===room))return eErr('옮겨 갈 강의장을 고르세요');
+  const rest=E.mvs.filter(x=>x.d!==a);
+  if(roomAt({...E,mvs:rest},toN(a))===room)return eErr(`${ymdw(a)}에는 이미 ${rname(room)}에서 진행합니다`);
+  E.mvs=[...rest,{d:a,to:b,room,m}].sort((p,q)=>p.d<q.d?-1:1);
+  $('#v-from').value=$('#v-to').value=$('#v-memo').value='';eErr('');updateRes();
+}
 function addOv(){
+  if(E.mode!=='online'&&$('#v-mode').value==='move')return addMove();
   const a=$('#v-from').value,b=$('#v-to').value||a,hs=$('#v-h').value.trim(),m=$('#v-memo').value.trim(),mode=E.mode==='online'?'online':$('#v-mode').value==='online'?'online':'face';
   if(!isDate(a))return eErr('날짜를 고르세요');
   let h=null;if(hs!==''){h=parseFloat(hs);if(!(h>=0)||h>24)return eErr('교육시간은 0~24 사이로 넣어 주세요')}
@@ -765,7 +831,7 @@ function addOv(){
   $('#v-from').value=$('#v-to').value=$('#v-h').value=$('#v-memo').value='';eErr('');updateRes();
 }
 async function saveE(){
-  readE();
+  readE();if(E.mode==='online')E.mvs=[];
   if(!canEdit())return;
   if(!E.pid){$('#f-pid').focus();return eErr('과정명을 고르세요. 목록에 없으면 ‘과정 정보 추가’를 누르세요.')}
   const dp=checkDup();if(dp){$('#f-cohort').focus();return eErr(`같은 과정의 ${E.cohort}이(가) 이미 있습니다`)}
@@ -782,17 +848,17 @@ async function saveE(){
       const orig=S.courses.find(x=>x.id===E.id),old=new Set(orig&&orig.mode!=='online'&&orig.room===E.room?clash(E.room,SCH.get(orig.id),orig.id).map(x=>x.n):[]),neu=cl.filter(x=>!old.has(x.n));
       if(neu.length){
         const f=fit(E,E.room),btns=[{t:'돌아가기',v:null}];if(f!=null)btns.push({t:`${md(f)} 시작으로 바꿔 저장`,v:'fit',p:1});
-        const v=await ask('대면 과정끼리 겹쳐 저장할 수 없습니다',`<p>${esc(rname(E.room))}에서 다른 대면 과정과 ${neu.length}일 겹칩니다.</p><p class="warn">${clashText(neu)}</p><p class="muted">시작일이나 강의장을 바꾸거나, 겹치는 날을 ‘특정일 교육시간·방식’에서 비대면으로 지정하면 저장할 수 있습니다.</p>${f!=null?`<p class="okt">${ymdw(toS(f))}에 시작하면 겹치지 않습니다.</p>`:''}`,btns);
+        const v=await ask('대면 과정끼리 겹쳐 저장할 수 없습니다',`<p>${esc(rname(E.room))}${E.mvs.length?'·변경 강의장':''}에서 다른 대면 과정과 ${neu.length}일 겹칩니다.</p><p class="warn">${clashText(neu,E.room)}</p><p class="muted">시작일이나 강의장을 바꾸거나, 겹치는 날을 ‘특정일 교육시간·방식’에서 비대면으로 지정하거나 다른 강의장으로 ‘변경’하면 저장할 수 있습니다.</p>${f!=null?`<p class="okt">${ymdw(toS(f))}에 시작하면 겹치지 않습니다.</p>`:''}`,btns);
         if(v!=='fit')return;
         E.start=toS(f);$('#f-start').value=E.start;r=calc(E);
-      }else{const v=await ask('이전부터 있던 겹침이 남아 있습니다',`<p>${esc(rname(E.room))}에서 이전부터 겹치던 ${cl.length}일이 그대로 남아 있습니다.</p><p class="warn">${clashText(cl)}</p>`,[{t:'돌아가기',v:null},{t:'그대로 저장',v:1}]);if(!v)return}
+      }else{const v=await ask('이전부터 있던 겹침이 남아 있습니다',`<p>${esc(rname(E.room))}에서 이전부터 겹치던 ${cl.length}일이 그대로 남아 있습니다.</p><p class="warn">${clashText(cl,E.room)}</p>`,[{t:'돌아가기',v:null},{t:'그대로 저장',v:1}]);if(!v)return}
     }
   }
   const c=JSON.parse(JSON.stringify(E));c.color=okColor(c.color);c.ex=false;
   if(!commit(()=>{const i=S.courses.findIndex(x=>x.id===c.id);if(i<0)S.courses.push(c);else S.courses[i]=c},(isNew?'등록했습니다 · ':'저장했습니다 · ')+lab(c)))return;
   $('#dlg').close();
 }
-function dupOf(c){const o={...JSON.parse(JSON.stringify(c)),id:uid(),room:'',start:'',offs:[],ovs:[],ex:false,color:nextColor()};o.cohort=c.pid?nextCohort(c.pid,null):/\d/.test(c.cohort)?c.cohort.replace(/\d+/,m=>String(+m+1)):c.cohort;return o}
+function dupOf(c){const o={...JSON.parse(JSON.stringify(c)),id:uid(),room:'',start:'',offs:[],ovs:[],mvs:[],ex:false,color:nextColor()};o.cohort=c.pid?nextCohort(c.pid,null):/\d/.test(c.cohort)?c.cohort.replace(/\d+/,m=>String(+m+1)):c.cohort;return o}
 async function delCourse(id){
   const c=S.courses.find(x=>x.id===id);if(!c)return false;
   const v=await ask('과정 삭제',`<p><b>${esc(eul(lab(c)))}</b> 삭제합니다. 되돌리기로 복구할 수 있습니다.</p>`,[{t:'취소',v:null},{t:'삭제',v:1,d:1}]);
@@ -831,8 +897,8 @@ async function saveXlsx(){
   const{rows,cols}=boardAOA(),ws=X.utils.aoa_to_sheet(rows);
   ws['!merges']=[{s:{r:0,c:0},e:{r:1,c:0}},{s:{r:0,c:1},e:{r:1,c:1}},{s:{r:0,c:2},e:{r:1,c:2}},...cols.map((c,i)=>({s:{r:0,c:3+i*2},e:{r:0,c:4+i*2}}))];
   ws['!cols']=[{wch:11},{wch:5},{wch:10},...cols.flatMap(()=>[{wch:22},{wch:5}])];
-  const cs=X.utils.aoa_to_sheet([['과정명','현황표용','회차','방식','총 훈련시간','1일 훈련시간','강의장','상태','시작일','종료일','훈련일수','휴강일','특정일 교육시간·방식','메모'],...S.courses.slice().sort(byStart).map(c=>{const r=SCH.get(c.id);return[c.name,c.short,c.cohort,kindOf(c)[0],c.total,c.daily,placeOf(c),status(c)[0],r?toS(r.start):c.start,r?toS(r.end):'',r?r.days.length:'',c.offs.map(o=>o.d+(o.m?' '+o.m:'')).join(', '),c.ovs.map(o=>o.d+' '+(o.h==null?'기본':fh(o.h)+'시간')+(o.mode==='online'?' 비대면':'')+(o.m?' '+o.m:'')).join(', '),c.memo]})]);
-  cs['!cols']=[{wch:34},{wch:12},{wch:8},{wch:8},{wch:10},{wch:10},{wch:12},{wch:9},{wch:11},{wch:11},{wch:8},{wch:30},{wch:30},{wch:20}];
+  const cs=X.utils.aoa_to_sheet([['과정명','현황표용','회차','방식','총 훈련시간','1일 훈련시간','강의장','상태','시작일','종료일','훈련일수','휴강일','특정일 교육시간·방식','메모'],...S.courses.slice().sort(byStart).map(c=>{const r=SCH.get(c.id);return[c.name,c.short,c.cohort,kindOf(c)[0],c.total,c.daily,placeLong(c),status(c)[0],r?toS(r.start):c.start,r?toS(r.end):'',r?r.days.length:'',c.offs.map(o=>o.d+(o.m?' '+o.m:'')).join(', '),[...c.ovs.map(o=>o.d+' '+(o.h==null?'기본':fh(o.h)+'시간')+(o.mode==='online'?' 비대면':'')+(o.m?' '+o.m:'')),...c.mvs.map(m=>m.d+(m.to?(m.to!==m.d?'~'+m.to:''):'~끝')+' '+rname(m.room)+' 변경'+(m.m?' '+m.m:''))].join(', '),c.memo]})]);
+  cs['!cols']=[{wch:34},{wch:12},{wch:8},{wch:8},{wch:10},{wch:10},{wch:24},{wch:9},{wch:11},{wch:11},{wch:8},{wch:30},{wch:30},{wch:20}];
   const hs=X.utils.aoa_to_sheet([['날짜','요일','이름'],...S.holidays.slice().sort((a,b)=>a.d<b.d?-1:1).map(h=>[h.d,WK[dow(toN(h.d))],h.n])]);
   const rs=X.utils.aoa_to_sheet([['순서','강의장 이름','정원','면적(㎡)','호실'],...S.rooms.map((r,i)=>[i+1,r.name,r.cap,r.area,r.ho])]);rs['!cols']=[{wch:6},{wch:16},{wch:8},{wch:10},{wch:10}];
   const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'강의장 현황');X.utils.book_append_sheet(wb,cs,'과정 목록');
@@ -1023,7 +1089,8 @@ $('#gw').addEventListener('scroll',()=>requestAnimationFrame(onGridScroll),{pass
 const gwRO=new ResizeObserver(()=>{if(tab==='board'){const n=topN;cacheRows();if(!userMoved)scrollToN(n)}});gwRO.observe($('#gw'));
 document.fonts?.ready?.then(()=>{if(tab==='board'){cacheRows();if(!userMoved)scrollToN(topN)}});
 $('#grid').addEventListener('mouseover',e=>{const tr=e.target.closest('tbody tr[data-n]');if(tr===hovTr)return;hovTr?.classList.remove('hov');hovTr=tr;tr?.classList.add('hov')});
-$('#grid').addEventListener('mouseleave',()=>{hovTr?.classList.remove('hov');hovTr=null});$('#bUndo').onclick=undo;
+$('#grid').addEventListener('mouseleave',()=>{hovTr?.classList.remove('hov');hovTr=null;flowOff()});
+$('#grid').addEventListener('mouseover',e=>{if(BD?.on)return;const td=e.target.closest('td[data-c]'),id=td?.dataset.c;if(id&&MOVED.has(id))flowOn(id);else if(FLOW!=null&&id!==FLOW)flowOff()});$('#bUndo').onclick=undo;
 $('#bNew').onclick=$('#cNew').onclick=()=>openEditor();
 $('#bCopy').onclick=()=>copyAOA(boardAOA().rows,'현황표를');
 $('#cCopy').onclick=()=>copyAOA(coursesAOA(),'과정 관리 목록을');
@@ -1039,12 +1106,138 @@ const endRZ=()=>{if(!RZ)return;RZ.hd.classList.remove('on');document.body.classL
 $('#grid').addEventListener('pointerup',endRZ);$('#grid').addEventListener('pointercancel',endRZ);
 $('#grid').addEventListener('dblclick',e=>{const hd=e.target.closest('.rz');if(!hd)return;delete S.view.colW[hd.dataset.k];save();colRules();updSticky()});
 $('#grid').onclick=e=>{
-  if(justRZ||e.target.closest('.rz'))return;
+  if(justRZ||BDskip||e.target.closest('.rz'))return;
   const td=e.target.closest('td');
   if(td&&td.dataset.c)return openEditor(td.dataset.c);
   if(td&&td.dataset.r)return openEditor(null,isOn(td.dataset.r)?{mode:'online',start:toS(+td.dataset.n)}:{room:td.dataset.r,start:toS(+td.dataset.n)});
   const th=e.target.closest('th[data-h]');if(th)location.hash=isT(th.dataset.h)?'#draft':isOn(th.dataset.h)?'#courses':'#rooms';
 };
+// ── 현황표에서 과정 끌어 옮기기 ──
+// 과정 칸을 누른 채 끌면 옆 강의장으로는 같은 시작일 그대로, 위아래로는 움직인 날짜만큼 시작일이 바뀝니다.
+// 놓을 자리에 다른 대면 과정이 있으면 덮어쓸지(겹치는 과정 삭제), 겹치는 과정을 뒤로 밀지 묻습니다.
+// 일정은 새 시작일부터 과정 관리에 등록된 배정 정보(훈련시간·1일 시간·휴강·특정일)로 다시 계산합니다.
+let BD=null,BDskip=false;
+const bdCell=(n,rid)=>{const tr=$('#grid').querySelector(`tbody tr[data-n="${n}"]`),k=curCols.findIndex(x=>x.id===rid);return tr&&k>=0?tr.children[k+3]:null};
+const hasEx=c=>c.offs.length||c.ovs.length||c.mvs.length;
+function bdPlan(b){
+  const c=b.c,dn=b.n1-b.n0;let room=c.room,mvs=c.mvs,bad='';
+  if(c.mode!=='online'&&b.col1&&b.col1!==b.g0){
+    if(isOn(b.col1))bad='대면 과정은 비대면 열로 옮길 수 없습니다';
+    else{const m=mvAt(mvList(c),b.n0);
+      // 강의장 변경으로 옮겨 간 구간을 잡았으면 그 변경의 강의장을, 아니면 과정의 강의장을 바꿉니다
+      if(m&&m.room!==c.room){const k=c.mvs.findIndex(x=>toN(x.d)===m.a);mvs=c.mvs.map((x,i)=>i===k?{...x,room:b.col1}:x)}
+      else room=b.col1}
+  }
+  const c2={...c,room,mvs,start:toS(toN(c.start)+dn)},r2=calc(c2);
+  if(!r2)return{bad:'이 위치로는 일정을 만들 수 없습니다'};
+  c2.start=toS(r2.start);
+  const same=c2.start===c.start&&c2.room===c.room&&JSON.stringify(c2.mvs)===JSON.stringify(c.mvs);
+  const cl=!bad&&c2.mode!=='online'&&c2.room&&!isT(c2.room)?clash(c2.room,r2,c.id):[];
+  return{c2,r2,cl,bad,same};
+}
+const bdWhere=(c2,r2)=>c2.mode==='online'?'비대면':rname(c2.room)+(segsOf(r2).length>1?' (강의장 변경 포함)':'');
+function bdPaint(p){
+  const g=$('#grid');g.querySelectorAll('td.dpk,td.dpx').forEach(t=>t.classList.remove('dpk','dpx'));
+  if(!p||p.bad||!p.r2)return;
+  g.style.setProperty('--dc',p.c2.color);
+  const xs=new Set(p.cl.map(x=>x.n+'|'+x.room));
+  for(const d of p.r2.days){const rid=p.c2.mode==='online'?BD.g0:d.rm,td=bdCell(d.n,rid);if(td)td.classList.add(xs.has(d.n+'|'+rid)?'dpx':'dpk')}
+}
+function bdTip(p){
+  const t=$('#bdtip');if(!t)return;
+  if(!p){t.hidden=true;return}
+  const c=BD.c,names=[...new Map(p.cl.flatMap(x=>x.cs).map(x=>[x.id,lab(x)])).values()];
+  t.innerHTML=p.bad?`<b>${esc(lab(c))}</b><span class="warn">${esc(p.bad)}</span>`:
+    `<b>${esc(lab(c))}</b><span>${esc(bdWhere(p.c2,p.r2))} · ${esc(ymdw(toS(p.r2.start)))} 시작 ~ ${md(p.r2.end)}</span>`+
+    (p.same?'<span class="muted">제자리</span>':p.cl.length?`<span class="warn">${esc(names.join(', '))}와 ${p.cl.length}일 겹침 · 놓으면 덮어쓰기·뒤로 밀기를 고릅니다</span>`:'<span class="okt">겹치는 과정 없음</span>')+
+    (hasEx(c)&&!p.same?'<span class="muted">휴강·특정일·강의장 변경 날짜는 그대로 둡니다</span>':'');
+  t.hidden=false;const w=t.offsetWidth,h=t.offsetHeight;
+  t.style.left=Math.min(innerWidth-w-8,BD.lx+16)+'px';t.style.top=(BD.ly+18+h>innerHeight?BD.ly-h-12:BD.ly+18)+'px';
+}
+function bdUpd(){
+  if(!BD?.on)return;
+  const td=document.elementFromPoint(BD.lx,BD.ly)?.closest('#grid td'),tr=td?.closest('tbody tr[data-n]');
+  if(tr&&td.cellIndex>=3){const col=curCols[td.cellIndex-3];if(col){BD.n1=+tr.dataset.n;BD.col1=col.id}}
+  const k=BD.n1+'|'+BD.col1;if(k!==BD.k){BD.k=k;BD.p=bdPlan(BD);bdPaint(BD.p)}
+  bdTip(BD.p);
+}
+function bdTick(){
+  if(!BD?.on)return;
+  const gw=$('#gw'),R=gw.getBoundingClientRect(),s2=$('#grid thead th.s2')?.getBoundingClientRect().right||R.left,top=R.top+theadH+22,bot=R.bottom-22;
+  let dy=0,dx=0;
+  if(BD.ly<top)dy=-Math.min(28,(top-BD.ly)/2+4);else if(BD.ly>bot)dy=Math.min(28,(BD.ly-bot)/2+4);
+  if(BD.lx<s2+24)dx=-Math.min(24,(s2+24-BD.lx)/2+4);else if(BD.lx>R.right-24)dx=Math.min(24,(BD.lx-R.right+24)/2+4);
+  if(dx||dy){const y=gw.scrollTop,x=gw.scrollLeft;gw.scrollTop+=dy;gw.scrollLeft+=dx;if(gw.scrollTop!==y||gw.scrollLeft!==x)bdUpd()}
+  BD.raf=requestAnimationFrame(bdTick);
+}
+function bdStart(){
+  BD.on=true;flowOff();hovTr?.classList.remove('hov');hovTr=null;getSelection()?.removeAllRanges();
+  document.body.classList.add('bdrag');const g=$('#grid');g.classList.add('bdrag');g.querySelectorAll(`td[data-c="${BD.c.id}"]`).forEach(t=>t.classList.add('dsrc'));
+  if(!$('#bdtip')){const t=document.createElement('div');t.id='bdtip';t.hidden=true;t.setAttribute('role','status');document.body.appendChild(t)}
+  BD.raf=requestAnimationFrame(bdTick);
+}
+function bdEnd(){
+  const b=BD;BD=null;if(!b)return null;cancelAnimationFrame(b.raf);
+  if(b.on){document.body.classList.remove('bdrag');const g=$('#grid');g.classList.remove('bdrag');g.querySelectorAll('td.dsrc,td.dpk,td.dpx').forEach(t=>t.classList.remove('dsrc','dpk','dpx'));const t=$('#bdtip');if(t)t.hidden=true;
+    BDskip=true;setTimeout(()=>BDskip=false,0)}
+  return b;
+}
+// 놓을 자리에 겹치는 과정을 뒤로 미는 계획: 놓은 과정이 쓰는 강의장에서 시작일 순서대로, 겹치면 앞 과정이 끝난 다음 평일로 옮깁니다
+function pushPlan(c2,r2){
+  const rooms=new Set(r2.days.filter(d=>!d.on).map(d=>d.rm)),occ=new Map(),moved=new Set([c2.id]);
+  const add=r=>{for(const g of segsOf({days:r.days.filter(d=>!d.on)})){let m=occ.get(g.room);if(!m)occ.set(g.room,m=new Map());for(const d of r.days)if(!d.on&&d.rm===g.room&&d.n>=g.a&&d.n<=g.b)m.set(d.n,g.b)}};
+  add(r2);
+  const cand=S.courses.filter(x=>x.id!==c2.id&&x.mode!=='online'&&x.room&&!isT(x.room)).map(x=>({x,r:SCH.get(x.id)})).filter(o=>o.r&&o.r.days.some(d=>!d.on&&rooms.has(d.rm))).sort((p,q)=>p.r.start-q.r.start);
+  const moves=[];
+  for(const{x,r}of cand){
+    let rr=r,k=0;
+    for(;k<80;k++){
+      const hit=rr.days.filter(d=>!d.on&&occ.get(d.rm)?.has(d.n));if(!hit.length)break;
+      let s=Math.max(...hit.map(d=>occ.get(d.rm).get(d.n)))+1;while(!isWork(s))s++;
+      rr=calc(x,s);if(!rr)return{ok:false,why:`‘${lab(x)}’ 과정의 일정을 다시 만들 수 없어 자동으로 밀 수 없습니다`};
+    }
+    if(k>=80)return{ok:false,why:'옮길 자리를 찾지 못했습니다'};
+    if(rr.start!==r.start){moves.push({c:x,a0:r.start,a1:rr.start,b1:rr.end});moved.add(x.id)}
+    add(rr);
+  }
+  if(!moves.length)return{ok:false,why:'밀어서 풀 수 있는 겹침이 아닙니다'};
+  // 강의장 변경이 있는 과정은 다른 강의장과 새로 겹칠 수 있어 확인합니다
+  for(const m of moves){const rr=calc(m.c,m.a1);for(const d of rr.days){if(d.on||rooms.has(d.rm))continue;const l=OCC.get(d.rm)?.get(d.n);if(l&&l.some(e=>!moved.has(e.c.id)&&!e.d.on))return{ok:false,why:`‘${lab(m.c)}’ 과정이 ${rname(d.rm)}에서 다른 과정과 겹치게 되어 자동으로 밀 수 없습니다`}}}
+  return{ok:true,moves};
+}
+async function bdDrop(b){
+  const p=b.p;if(!p||p.same)return;
+  if(p.bad)return toast(p.bad);
+  const c=b.c,c2=p.c2,r2=p.r2,where=bdWhere(c2,r2),msg=`${lab(c)} → ${where} ${md(r2.start)} 시작`;
+  const apply=(extra,tail='')=>commit(()=>{const t=S.courses.find(x=>x.id===c.id);if(!t)return;t.room=c2.room;t.start=c2.start;t.mvs=c2.mvs;extra?.()},msg+tail);
+  if(!p.cl.length)return apply();
+  const ids=[...new Set(p.cl.flatMap(x=>x.cs.map(y=>y.id)))],cs=ids.map(id=>S.courses.find(x=>x.id===id)).filter(Boolean),pl=pushPlan(c2,r2);
+  const per=x=>{const r=SCH.get(x.id);return r?` (${md(r.start)}~${md(r.end)})`:''};
+  const v=await ask('옮길 자리에 다른 과정이 있습니다',
+    `<p><b>${esc(eul(lab(c)))}</b> ${esc(where)} ${esc(ymdw(toS(r2.start)))}~${md(r2.end)}에 놓으면 아래 과정과 ${p.cl.length}일 겹칩니다.</p>
+    <ul>${cs.map(x=>`<li>${esc(lab(x))}${per(x)}</li>`).join('')}</ul>
+    <p><b>덮어쓰기</b>: 겹치는 과정 ${cs.length}개를 삭제하고 이 자리에 놓습니다.</p>
+    ${pl.ok?`<p><b>뒤로 밀기</b>: 겹치는 과정을 ‘${esc(lab(c))}’ 과정이 끝난 다음으로 옮기고, 그 뒤 과정도 겹치면 차례로 밉니다.</p><ul>${pl.moves.map(m=>`<li>${esc(lab(m.c))}: ${md(m.a0)} → <b>${md(m.a1)}</b> 시작 (${md(m.b1)} 종료)</li>`).join('')}</ul>`:`<p class="muted">뒤로 밀기는 쓸 수 없습니다: ${esc(pl.why)}</p>`}
+    <p class="muted">어느 쪽이든 되돌리기로 원래대로 돌릴 수 있습니다.</p>`,
+    [{t:'취소',v:null},{t:'덮어쓰기',v:'over',d:1},...(pl.ok?[{t:'뒤로 밀기',v:'push',p:1}]:[])]);
+  if(v==='over')apply(()=>{S.courses=S.courses.filter(x=>!ids.includes(x.id))},` · 겹친 ${cs.length}개 과정 삭제`);
+  else if(v==='push')apply(()=>{for(const m of pl.moves){const t=S.courses.find(x=>x.id===m.c.id);if(t)t.start=toS(m.a1)}},` · ${pl.moves.length}개 과정 뒤로 밀기`);
+}
+$('#grid').addEventListener('pointerdown',e=>{
+  if(e.button!==0||e.pointerType==='touch'||e.target.closest('.rz'))return;
+  const td=e.target.closest('tbody td[data-c]'),tr=td?.closest('tr[data-n]');if(!tr||td.cellIndex<3)return;
+  const c=S.courses.find(x=>x.id===td.dataset.c),col=curCols[td.cellIndex-3];if(!c||!col||!isDate(c.start))return;
+  BD={c,n0:+tr.dataset.n,g0:col.id,n1:+tr.dataset.n,col1:col.id,x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,on:false};
+});
+addEventListener('pointermove',e=>{
+  if(!BD)return;BD.lx=e.clientX;BD.ly=e.clientY;
+  if(!BD.on){if(Math.hypot(e.clientX-BD.x,e.clientY-BD.y)<6)return;bdStart()}
+  e.preventDefault();bdUpd();
+});
+addEventListener('pointerup',()=>{const b=bdEnd();if(b?.on)bdDrop(b)});
+addEventListener('pointercancel',()=>bdEnd());
+addEventListener('keydown',e=>{if(e.key==='Escape'&&BD?.on){bdEnd();toast('옮기기를 취소했습니다')}});
+addEventListener('blur',()=>bdEnd());
 $('#cq').oninput=$('#cf').onchange=$('#cbz').onchange=renderCourses;
 $('#pq').oninput=$('#pbf').onchange=renderPrograms;
 $('#pNew').onclick=()=>openProgram();
@@ -1101,9 +1294,9 @@ $('#rtb').onclick=async e=>{const b=e.target.closest('button');if(b?.dataset.sho
   if(b.hasAttribute('data-rs'))return saveRoom();
   if(b.hasAttribute('data-up')&&i>0)return commit(()=>{S.rooms.splice(i-1,0,S.rooms.splice(i,1)[0])});
   if(b.hasAttribute('data-dn')&&i<S.rooms.length-1)return commit(()=>{S.rooms.splice(i+1,0,S.rooms.splice(i,1)[0])});
-  if(b.hasAttribute('data-rd')){const k=S.courses.filter(c=>c.room===id).length;
-    const v=await ask('강의장 삭제',`<p><b>${esc(eul(r.name))}</b> 삭제합니다.${k?` 이 강의장에 배정된 과정 ${k}개는 미배정으로 바뀝니다.`:''} 되돌리기로 복구할 수 있습니다.</p>`,[{t:'취소',v:null},{t:'삭제',v:1,d:1}]);
-    if(v){if(editRoom===id)editRoom=null;commit(()=>{S.courses.forEach(c=>{if(c.room===id)c.room=''});S.rooms=S.rooms.filter(x=>x.id!==id)},`${r.name} 삭제`)}}
+  if(b.hasAttribute('data-rd')){const k=S.courses.filter(c=>c.room===id).length,km=S.courses.filter(c=>c.room!==id&&c.mvs.some(m=>m.room===id)).length;
+    const v=await ask('강의장 삭제',`<p><b>${esc(eul(r.name))}</b> 삭제합니다.${k?` 이 강의장에 배정된 과정 ${k}개는 미배정으로 바뀝니다.`:''}${km?` 이 강의장으로 옮겨 오는 강의장 변경 ${km}개 과정의 변경 일정도 지워집니다.`:''} 되돌리기로 복구할 수 있습니다.</p>`,[{t:'취소',v:null},{t:'삭제',v:1,d:1}]);
+    if(v){if(editRoom===id)editRoom=null;commit(()=>{S.courses.forEach(c=>{if(c.room===id)c.room='';c.mvs=c.mvs.filter(m=>m.room!==id)});S.rooms=S.rooms.filter(x=>x.id!==id)},`${r.name} 삭제`)}}
 };
 $('#rtb').onkeydown=e=>{if(!e.target.closest('tr.edit'))return;if(e.key==='Enter'){e.preventDefault();saveRoom()}else if(e.key==='Escape'){e.preventDefault();editRoom=null;renderRooms()}};
 $('#hy').onchange=e=>{hy=e.target.value;renderSetup()};
@@ -1135,7 +1328,7 @@ $('#dReset').onclick=async()=>{const v=await ask('전체 초기화',`<p>과정 �
 $('#toast').onclick=e=>{if(e.target.id==='tU'){$('#toast').hidden=true;undo()}};
 const dlg=$('#dlg');
 dlg.addEventListener('input',e=>{if(e.target.id==='f-col'){E.color=okColor(e.target.value);paintSw();return}if(e.target.closest('.add'))return;readE();eErr('');updateRes()});
-dlg.addEventListener('change',e=>{if(e.target.id==='f-pid'){applyProgram(e.target.value);readE();updateRes();return}if(e.target.id==='f-cohort'){readE();checkDup();return}if(e.target.name==='f-mode'){readE();paintMode();updateRes();return}if(e.target.id==='f-room'||e.target.id==='f-start'){readE();updateRes()}});
+dlg.addEventListener('change',e=>{if(e.target.id==='f-pid'){applyProgram(e.target.value);readE();updateRes();return}if(e.target.id==='f-cohort'){readE();checkDup();return}if(e.target.name==='f-mode'){readE();paintMode();updateRes();return}if(e.target.id==='f-room'||e.target.id==='f-start'){readE();updateRes();return}if(e.target.id==='v-mode'||e.target.id==='v-end')paintVMode()});
 dlg.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.hasAttribute('data-close'))return dlg.close();
@@ -1145,6 +1338,7 @@ dlg.addEventListener('click',e=>{
   if(b.id==='v-add')return addOv();
   if(b.dataset.og){const ds=new Set(OG[+b.dataset.og].it.map(o=>o.d));E.offs=E.offs.filter(o=>!ds.has(o.d));return updateRes()}
   if(b.dataset.vg){const ds=new Set(VG[+b.dataset.vg].it.map(o=>o.d));E.ovs=E.ovs.filter(o=>!ds.has(o.d));return updateRes()}
+  if(b.dataset.mvd!=null){E.mvs.splice(+b.dataset.mvd,1);return updateRes()}
   if(b.id==='e-dup'){readE();return openEditor(null,null,dupOf(E))}
   if(b.id==='e-del')delCourse(E.id).then(ok=>{if(ok)dlg.close()});
 });
