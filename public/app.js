@@ -756,7 +756,7 @@ function openEditor(id,preset,copy){
       <div class="add"><input type="date" id="o-from" aria-label="휴강 시작일"><span>~</span><input type="date" id="o-to" aria-label="휴강 종료일(선택)"><input id="o-memo" class="grow" placeholder="사유" aria-label="휴강 사유"><button type="button" class="btn sm" id="o-add">추가</button></div>
       <p class="hint">기간으로 넣으면 그 안의 평일만 등록합니다.</p>
     </fieldset>
-    <fieldset><legend>특정일 교육시간·방식</legend>
+    <fieldset><legend>특정일 교육시간·방식 변경</legend>
       <ul class="xl" id="v-list"></ul>
       <div class="add"><input type="date" id="v-from" aria-label="시작일"><span>~</span><input type="date" id="v-to" aria-label="종료일(선택)"><span class="u" id="v-h-w"><input type="number" id="v-h" min="0" max="24" step="0.5" inputmode="decimal" placeholder="기본" aria-label="교육시간(비우면 1일 훈련시간)" style="width:5.5em"><i>시간</i></span><select id="v-mode" aria-label="교육 방식"><option value="face">대면</option><option value="online">비대면</option><option value="hol">휴일훈련</option><option value="move">강의장 변경</option></select><select id="v-room" aria-label="옮겨 갈 강의장" hidden>${S.rooms.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select><label class="vend" id="v-end-w" hidden><input type="checkbox" id="v-end">과정 끝까지</label><input id="v-memo" class="grow" placeholder="사유" aria-label="사유"><button type="button" class="btn sm" id="v-add">추가</button></div>
       <p class="hint" id="v-ov-h">기간으로 넣으면 그 안의 평일만 등록합니다. 시간을 비우면 1일 훈련시간을 그대로 쓰고, 0시간은 휴강과 같습니다. 주말·공휴일에 수업하려면 ‘휴일훈련’을 고르세요.</p>
