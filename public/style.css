@@ -226,6 +226,13 @@ body.rzing,body.rzing *{cursor:col-resize!important;user-select:none}
 .lg .mvl{position:relative;width:24px;height:0;border:0;border-top:2px dashed var(--red);border-radius:0;margin-right:4px}
 .lg .mvl::after{content:"";position:absolute;right:-6px;top:-6px;border:5px solid transparent;border-left:7px solid var(--red)}
 .tb small.mvn{color:var(--red)}
+/* ── 토요일 파랑, 일요일·공휴일 빨강: 날짜·요일·구분과 그날의 과정 칸까지 ── */
+.g tr.rsat>td,.g tr.rsat>td.k,.g tr.rsat>td.off{color:var(--sat)}
+.g tr.rsun>td,.g tr.rsun>td.k,.g tr.rsun>td.off{color:var(--red)}
+.dsum .sat{color:var(--sat)}.dsum .sun{color:var(--red)}
+/* ── 되돌리기·다시 실행 ── */
+.ur{display:inline-flex;gap:4px;align-items:center}
+.ur .btn.ic svg{display:block}
 /* ── 현황표 끌어 옮기기 ── */
 .g tr>td.k,.g tr>td.off[data-c]{cursor:grab}
 body.bdrag,body.bdrag *{cursor:grabbing!important;user-select:none}
@@ -532,7 +539,8 @@ h1{font-size:17px;gap:8px}
 #p-board.opt .bar{display:flex;padding:8px 12px;gap:8px}
 #p-board.opt:not(.mday) .lg{display:flex;padding:6px 12px}
 #p-board.mday .bar .grp:first-child{display:none}
-#bNew,#bCopy{display:none}
+#bNew,#bCopy,#p-board .bar .ur{display:none}
+.mbar .ur .btn.ic{width:36px;height:36px;min-height:36px;padding:0}
 #p-board.mday .gw{display:none}
 #p-board.mday .dayv{display:block;flex:1;min-height:0;overflow:auto;padding:0 12px 72px;touch-action:pan-y}
 .g{font-size:12px}
