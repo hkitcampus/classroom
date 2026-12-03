@@ -82,9 +82,25 @@ async function check(env) {
   return out;
 }
 
+// 첫 화면(index.html)의 링크 미리보기 이미지·주소를 지금 접속한 주소 기준 전체 주소(https://…)로 바꿉니다.
+// 카카오톡 등은 상대 주소 이미지를 읽지 못하는 경우가 있어서입니다. Worker 이름이나 도메인이 바뀌어도 그대로 맞습니다.
+async function page(request, env) {
+  const res = await env.ASSETS.fetch(request);
+  if (!res.ok || !(res.headers.get('content-type') || '').includes('text/html')) return res;
+  const { origin } = new URL(request.url);
+  const abs = (v) => new URL(v || '/', origin + '/').href;
+  const fix = { element: (e) => e.setAttribute('content', abs(e.getAttribute('content'))) };
+  return new HTMLRewriter()
+    .on('meta[property="og:image"]', fix)
+    .on('meta[name="twitter:image"]', fix)
+    .on('meta[property="og:url"]', fix)
+    .transform(res);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/' || url.pathname === '/index.html') return page(request, env);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
 
     if (url.pathname === '/api/check' && request.method === 'GET') return json(await check(env));
