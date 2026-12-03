@@ -202,7 +202,6 @@ body.rzing,body.rzing *{cursor:col-resize!important;user-select:none}
 .g tr.hov>td::before{content:"";position:absolute;left:0;right:0;top:-1px;bottom:-1px;border-top:2px dashed var(--guide);border-bottom:2px dashed var(--guide);pointer-events:none;z-index:1}
 .g tr.hov>td.s0,.g tr.hov>td.s1,.g tr.hov>td.s2{background-color:var(--guidebg);color:var(--ink)}
 .g tr.hov.td>td.s0,.g tr.hov.td>td.s1,.g tr.hov.td>td.s2{background:var(--today);color:#fff}
-.g tr.past>td.k{opacity:.78}
 .gpad{display:flex;align-items:flex-start;justify-content:flex-start;padding:14px max(16px,2vw);color:var(--mut);font-size:13px}
 .lg .tdl{height:0;border:0;border-top:3px solid var(--today);border-radius:0}
 .lg .hvl{height:0;border:0;border-top:2px dashed var(--guide);border-radius:0}
@@ -226,6 +225,21 @@ body.rzing,body.rzing *{cursor:col-resize!important;user-select:none}
 .lg .mvl{position:relative;width:24px;height:0;border:0;border-top:2px dashed var(--red);border-radius:0;margin-right:4px}
 .lg .mvl::after{content:"";position:absolute;right:-6px;top:-6px;border:5px solid transparent;border-left:7px solid var(--red)}
 .tb small.mvn{color:var(--red)}
+/* ── 과정 상태: 운영 중은 그대로, 예정은 조금 흐리게, 종료는 회색 바탕에 점선 막대 ── */
+.g tr>td.k.cs-p{background-color:color-mix(in srgb,var(--c) 8%,var(--bg));box-shadow:inset 3px 0 0 color-mix(in srgb,var(--c) 50%,var(--bg));color:var(--ink2)}
+.g tr>td.k.cs-p.st{background-color:color-mix(in srgb,var(--c) 14%,var(--bg));box-shadow:inset 3px 0 0 color-mix(in srgb,var(--c) 50%,var(--bg)),inset 0 2px 0 color-mix(in srgb,var(--c) 50%,var(--bg))}
+.g tr>td.k.cs-p.en{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--c) 50%,var(--bg)),inset 0 -2px 0 color-mix(in srgb,var(--c) 50%,var(--bg))}
+.g tr>td.k.cs-p.onl{background-color:color-mix(in srgb,var(--c) 4%,var(--bg));box-shadow:inset 3px 0 0 color-mix(in srgb,var(--c) 28%,var(--bg))}
+.g tr>td.k.cs-p .hb{opacity:.8}
+.g tr>td.k.cs-e{background-color:var(--soft);background-image:linear-gradient(var(--c) 55%,transparent 0);background-size:3px 6px;background-repeat:repeat-y;background-position:0 0;box-shadow:none;color:var(--mut);font-weight:400}
+.g tr>td.k.cs-e .hb{color:var(--faint);font-weight:400}
+.g tr>td.k.cs-e .hb.chg{background:var(--line2);color:var(--ink2)}
+.g tr>td.off.cs-p{opacity:.7}
+.g tr>td.off.cs-e{filter:grayscale(1);opacity:.55}
+.dk.cs-p{background:color-mix(in srgb,var(--c) 7%,var(--bg));box-shadow:inset 4px 0 0 color-mix(in srgb,var(--c) 50%,var(--bg))}
+.dk.cs-p .nm{color:var(--ink2)}
+.dk.cs-e{background:var(--soft) linear-gradient(var(--c) 55%,transparent 0) 0 0/4px 7px repeat-y;box-shadow:none;color:var(--mut)}
+.dk.cs-e .nm,.dk.cs-e .dm{color:var(--mut)}
 /* ── 토요일 파랑, 일요일·공휴일 빨강: 날짜·요일·구분과 그날의 과정 칸까지 ── */
 .g tr.rsat>td,.g tr.rsat>td.k,.g tr.rsat>td.off{color:var(--sat)}
 .g tr.rsun>td,.g tr.rsun>td.k,.g tr.rsun>td.off{color:var(--red)}
