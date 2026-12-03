@@ -97,7 +97,7 @@ function norm(o){
   hydrate(s);
   if(!/^\d{4}-\d{2}$/.test(s.view.from))s.view.from=todayS.slice(0,7);
   s.view.colW=Object.fromEntries(Object.entries(s.view.colW&&typeof s.view.colW==='object'?s.view.colW:{}).filter(([k,v])=>/^(s[012]|[RT][0-9A-Za-z_-]{1,39}|ON\d{1,3})$/.test(k)&&+v>=16&&+v<=800).map(([k,v])=>[k,Math.round(+v)]));
-  s.view.unused=!!s.view.unused;s.view.mb=s.view.mb==='grid'?'grid':'day';s.view.desk=!!s.view.desk;
+  s.view.unused=!!s.view.unused;s.view.mb=s.view.mb==='grid'?'grid':'day';s.view.online=s.view.online!==false;s.view.desk=!!s.view.desk;
   s.view.theme=OLD_THEMES[s.view.theme]||s.view.theme;s.view.theme=THEMES[s.view.theme]?s.view.theme:'';
   {const cs=s.view.csort;s.view.csort=cs&&(SORTS[cs.k]||cs.k==='manual')?{k:cs.k,d:cs.d===-1?-1:1}:{k:'start',d:1}}
   {const ps=s.view.psort;s.view.psort=ps&&(PSORTS[ps.k]||ps.k==='manual')?{k:ps.k,d:ps.d===-1?-1:1}:{k:'manual',d:1}}
@@ -228,12 +228,27 @@ const cands=()=>S.courses.filter(c=>c.mode!=='online'&&(isT(c.room)||(!c.room&&S
 const byStart=(a,b)=>(SCH.get(a.id)?.start??1e9)-(SCH.get(b.id)?.start??1e9);
 
 /* ---------- undo / feedback ---------- */
-const U=[];
+// 되돌리기(U)·다시 실행(RD): 바꾸기 전 상태를 시간 순서로 쌓습니다. 어느 메뉴에서 바꿨는지(tab)와 내용(msg)을 함께 둡니다
+let tab='board';
+const U=[],RD=[];const clearHist=()=>{U.length=0;RD.length=0};
 function canEdit(){if(MODE.db&&MODE.offline){toast('DB에 연결되지 않아 지금은 바꿀 수 없습니다. 연결되면 다시 시도하세요.');return false}return true}
-function commit(fn,msg){if(!canEdit()){render();return false}const before=MODE.db?JSON.parse(JSON.stringify(dataOf(S))):null;U.push(JSON.stringify(S));if(U.length>50)U.shift();fn();save();render();if(before)queue(before);if(msg)toast(msg,true);return true}
-function undo(){if(!canEdit())return;if(!U.length)return toast('되돌릴 작업이 없습니다');const before=MODE.db?JSON.parse(JSON.stringify(dataOf(S))):null,view=S.view;S=norm(JSON.parse(U.pop()));S.view=view;save();render();if(before)queue(before);toast('되돌렸습니다')}
+function commit(fn,msg){if(!canEdit()){render();return false}const before=MODE.db?JSON.parse(JSON.stringify(dataOf(S))):null;U.push({s:JSON.stringify(S),msg:msg||'변경',tab});if(U.length>50)U.shift();RD.length=0;fn();save();render();if(before)queue(before);if(msg)toast(msg,true);return true}
+function histGo(from,to,done){
+  if(!canEdit())return;if(!from.length)return toast(done==='u'?'되돌릴 작업이 없습니다':'다시 실행할 작업이 없습니다');
+  const e=from.pop(),before=MODE.db?JSON.parse(JSON.stringify(dataOf(S))):null,view=S.view;
+  to.push({s:JSON.stringify(S),msg:e.msg,tab:e.tab});if(to.length>50)to.shift();
+  S=norm(JSON.parse(e.s));S.view=view;save();render();if(before)queue(before);
+  toast((done==='u'?'되돌렸습니다: ':'다시 실행했습니다: ')+e.msg,done==='u'?'r':'u');
+}
+const undo=()=>histGo(U,RD,'u'),redo=()=>histGo(RD,U,'r');
+const TABN={board:'현황표',courses:'과정 관리',draft:'임시 편성',programs:'과정 정보',rooms:'강의장 정보',setup:'공휴일·백업'};
+function paintUndo(){
+  const u=U.at(-1),r=RD.at(-1);
+  $$('[data-undo]').forEach(b=>{b.disabled=!u;b.title=u?`되돌리기 (Ctrl+Z): ${TABN[u.tab]||''} · ${u.msg}`:'되돌릴 작업이 없습니다'});
+  $$('[data-redo]').forEach(b=>{b.disabled=!r;b.title=r?`다시 실행 (Ctrl+Y): ${TABN[r.tab]||''} · ${r.msg}`:'다시 실행할 작업이 없습니다'});
+}
 let tT;
-function toast(msg,u){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>${u?'<button class="btn sm" id="tU">되돌리기</button>':''}`;t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>t.hidden=true,5200)}
+function toast(msg,u){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>${u==='r'?'<button class="btn sm" id="tR">다시 실행</button>':u?'<button class="btn sm" id="tU">되돌리기</button>':''}`;t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>t.hidden=true,5200)}
 function ask(title,body,btns){
   return new Promise(res=>{
     const d=$('#ask');
@@ -278,7 +293,7 @@ function syncView(){
   const ym=allMode()?toS(Math.min(Math.max(topN,a),b)).slice(0,7):v.from;
   $('#vY').value=+ym.slice(0,4);$('#vM').value=+ym.slice(5,7);$('#vN').value=v.months;
   $('#vY').title=$('#vM').title=allMode()?'선택한 달로 이동합니다':'';
-  $('#vU').checked=v.unused;$('#vT').checked=v.temp;$('#vW').checked=v.hideWe;$('#vC').checked=v.cum;
+  $('#vU').checked=v.unused;$('#vT').checked=v.temp;$('#vW').checked=v.hideWe;$('#vC').checked=v.cum;$('#vO').checked=v.online;
   $$('input[name=mb]').forEach(x=>x.checked=x.value===v.mb);$('#p-board').classList.toggle('mday',v.mb!=='grid');
 }
 // ── 휴대폰 '날짜별' 보기: 고른 날의 강의장마다 어떤 과정이 있는지 카드로 보여 줍니다 ──
@@ -287,10 +302,10 @@ const curDay=()=>DAYN??TODAY;
 function renderDay(){
   const box=$('#dayv');if(!box)return;
   const n=curDay(),hol=HOL.get(n),wk=dow(n),we=wk===0||wk===6;
-  const lanes=LANES.filter(l=>OCC.get(l.id)?.get(n)?.length),cols=[...S.rooms,...lanes,...(S.view.temp?S.temps:[])];
+  const lanes=S.view.online?LANES.filter(l=>OCC.get(l.id)?.get(n)?.length):[],cols=[...S.rooms,...lanes,...(S.view.temp?S.temps:[])];
   let used=0;
   const card=col=>{
-    const t=isT(col.id),on=isOn(col.id),l=OCC.get(col.id)?.get(n)||[],face=l.filter(e=>!e.d.on),offs=OFF.get(col.id)?.get(n)||[];
+    const t=isT(col.id),on=isOn(col.id),l=(OCC.get(col.id)?.get(n)||[]).filter(e=>S.view.online||!e.d.on),face=l.filter(e=>!e.d.on),offs=OFF.get(col.id)?.get(n)||[];
     if(!t&&!on&&face.length)used++;
     const meta=on?'강의장 없이 진행':t?'임시 편성':[col.room,col.cap?col.cap+'명':'',col.area?col.area+'㎡':''].filter(Boolean).join(' · ');
     const items=l.map(e=>{const{c,d,i,r}=e,pv=r.days[i-1],nx=r.days[i+1],mvd=MOVED.has(c.id),bits=[`${i+1}/${r.days.length}일째`,`${fh(d.h)}시간`];
@@ -303,7 +318,7 @@ function renderDay(){
   };
   const cards=cols.map(card).join(''),real=S.rooms.length;
   box.innerHTML=`<div class="dnav"><button type="button" class="btn ic" data-dd="-1" aria-label="전날">&#8249;</button><input type="date" id="dD" value="${toS(n)}" aria-label="날짜"><button type="button" class="btn ic" data-dd="1" aria-label="다음날">&#8250;</button><button type="button" class="btn" data-dd="0"${n===TODAY?' disabled':''}>오늘</button></div>
-    <p class="dsum"><b>${esc(ymdw(toS(n)))}</b>${n===TODAY?' · 오늘':''}${hol?` · <span class="sun">${esc(hol)}</span>`:we?' · 주말':''} · 사용 ${used}/${real} 강의장<span class="muted"> · 좌우로 밀면 날짜가 바뀝니다</span></p>
+    <p class="dsum"><b class="${hol||wk===0?'sun':wk===6?'sat':''}">${esc(ymdw(toS(n)))}</b>${n===TODAY?' · 오늘':''}${hol?` · <span class="sun">${esc(hol)}</span>`:we?' · 주말':''} · 사용 ${used}/${real} 강의장</p>
     <div class="dcs">${cards||'<p class="emp">강의장이 없습니다.</p>'}</div>`;
 }
 const goDay=k=>{DAYN=k===0?TODAY:curDay()+k;renderDay()};
@@ -318,7 +333,8 @@ $('#dayv').addEventListener('change',e=>{if(e.target.id==='dD'&&isDate(e.target.
   $('#dayv').addEventListener('pointerup',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;sw=null;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.6)goDay(dx<0?1:-1)});
   $('#dayv').addEventListener('pointercancel',()=>sw=null);}
 function cell(r,n,t0,o0){
-  const t=isT(r.id),on=isOn(r.id),base='rc'+(t?' tc':'')+(t0?' t0':'')+(o0?' o0':''),l=OCC.get(r.id)?.get(n);
+  // '비대면 표시'를 끄면 강의장 열에서도 병행 과정의 비대면 수업일은 비워 둡니다
+  const t=isT(r.id),on=isOn(r.id),base='rc'+(t?' tc':'')+(t0?' t0':'')+(o0?' o0':''),l0=OCC.get(r.id)?.get(n),l=l0&&!S.view.online?l0.filter(e=>!e.d.on):l0;
   if(l&&l.length){
     const face=l.filter(e=>!e.d.on);
     if(face.length>1){const nm=face.map(e=>lab(e.c)).join(' / ');return`<td class="${base} x" data-c="${face[0].c.id}" title="${esc('대면 과정 중복: '+nm)}"><div class="ci"><span class="nm">중복 · ${esc(face.map(e=>e.c.short||e.c.name).join(' / '))}</span></div></td>`}
@@ -339,7 +355,7 @@ function cell(r,n,t0,o0){
 let topN=TODAY,NS=[],TOPS=[],theadH=0,hovTr=null,userMoved=false,curCols=[],RZ=null,justRZ=false;
 function boardCols(){
   const[a,b]=range(),used=r=>{for(const M of[OCC.get(r.id),OFF.get(r.id)])if(M)for(const n of M.keys())if(n>=a&&n<=b)return true;return false};
-  const allR=S.rooms,allT=S.view.temp?S.temps:[],lanes=LANES.filter(used),onCols=lanes.length?lanes:S.view.unused?[{id:'ON1',name:'비대면'}]:[];
+  const allR=S.rooms,allT=S.view.temp?S.temps:[],lanes=S.view.online?LANES.filter(used):[],onCols=!S.view.online?[]:lanes.length?lanes:S.view.unused?[{id:'ON1',name:'비대면'}]:[];
   if(S.view.unused)return{cols:[...allR,...onCols,...allT],hid:0};
   let real=allR.filter(used);const tmp=allT.filter(used);
   if(!real.length)real=allR;
@@ -364,7 +380,7 @@ function renderGrid(){
     const s=toS(n),w=dow(n),we=w===0||w===6,hol=HOL.get(n),td=n===TODAY;
     if(v.hideWe&&we&&!td&&!cols.some(r=>OCC.get(r.id)?.has(n)))continue;
     if(s.slice(0,7)!==lm){lm=s.slice(0,7);h+=`<tr class="mo" data-ym="${lm}"><td colspan="${3+cols.length}"><span>${s.slice(0,4)}년 ${+s.slice(5,7)}월</span></td></tr>`}
-    const cls=[we?'we':'',hol?'ho':'',td?'td':'',n<TODAY?'past':'',w===1?'mon':''].filter(Boolean).join(' ');
+    const cls=[we?'we':'',hol?'ho':'',w===6&&!hol?'rsat':'',w===0||hol?'rsun':'',td?'td':'',n<TODAY?'past':'',w===1?'mon':''].filter(Boolean).join(' ');
     const gb=td?(hol?'오늘 · '+esc(hol):'오늘'):(hol?esc(hol):'');
     h+=`<tr class="${cls}" data-n="${n}"><td class="s0"><div class="tx">${s.slice(5).replace('-','.')}</div></td><td class="s1${w===0?' sun':w===6?' sat':''}"><div class="tx">${WK[w]}</div></td><td class="s2"><div class="tx">${gb}</div></td>`;
     cols.forEach((r,i)=>{h+=cell(r,n,isT(r.id)&&!isT(cols[i-1]?.id),isOn(r.id)&&!isOn(cols[i-1]?.id))});
@@ -1023,14 +1039,14 @@ async function flush(){
     const st=await api('sync',{method:'POST',body:JSON.stringify({ops:p.ops,baseRevision:sent})});
     MODE.busy=false;MODE.fail=0;setOffline(false);
     const others=st.revision!==sent+1;
-    if(MODE.pending){if(others){lostNote(dropConflicts(MODE.pending,st));U.length=0}MODE.rev=st.revision;keepPending();return opsEmpty(MODE.pending.ops)?(MODE.pending=null,keepPending(),applyServer(st),render(),setSync('saved')):flush()}
-    keepPending();if(others)U.length=0;applyServer(st);render();setSync('saved');
+    if(MODE.pending){if(others){lostNote(dropConflicts(MODE.pending,st));clearHist()}MODE.rev=st.revision;keepPending();return opsEmpty(MODE.pending.ops)?(MODE.pending=null,keepPending(),applyServer(st),render(),setSync('saved')):flush()}
+    keepPending();if(others)clearHist();applyServer(st);render();setSync('saved');
   }catch(e){
     MODE.busy=false;
     if(e.status===409){
       const all=MODE.pending?combine(p,MODE.pending):p;MODE.pending=all;keepPending();
       let st;try{st=await api('state')}catch(x){if(isConn(x))setOffline(true,x.message);else setSync('error',x.message);MODE.fail++;return retry()}
-      lostNote(dropConflicts(all,st));MODE.rev=st.revision;U.length=0;
+      lostNote(dropConflicts(all,st));MODE.rev=st.revision;clearHist();
       if(opsEmpty(all.ops)){MODE.pending=null;keepPending();applyServer(st);render();setSync('saved');return}
       keepPending();return flush();
     }
@@ -1041,7 +1057,7 @@ async function flush(){
     keepPending();MODE.fail++;retry();
   }
 }
-async function reloadDb(note){try{const st=await api('state');setOffline(false);applyServer(st);U.length=0;render();setSync('saved');if(note)toast(note)}catch(e){if(isConn(e))setOffline(true,e.message);else setSync('error',e.message)}}
+async function reloadDb(note){try{const st=await api('state');setOffline(false);applyServer(st);clearHist();render();setSync('saved');if(note)toast(note)}catch(e){if(isConn(e))setOffline(true,e.message);else setSync('error',e.message)}}
 let lastPoll=0;
 async function poll(){
   if(!MODE.db||MODE.busy||Date.now()-lastPoll<4000)return;lastPoll=Date.now();
@@ -1078,7 +1094,7 @@ async function boot(){
   else for(let tries=0;;tries++){
     try{
       const st=await api('state');
-      MODE.db=true;applyServer(st);U.length=0;
+      MODE.db=true;applyServer(st);clearHist();
       // 예전 버전이 이 브라우저에 저장해 둔 과정 중 DB에 없는 것은 섞지 않고 따로 알려 줍니다
       MODE.localLeft=legacy&&Array.isArray(legacy.courses)?legacy.courses.filter(c=>c&&!c.ex&&!S.courses.some(x=>x.id===c.id)).length:0;
       if(!MODE.localLeft)drop(KEY);
@@ -1095,7 +1111,7 @@ async function boot(){
 addEventListener('beforeunload',e=>{if(MODE.pending||MODE.busy){e.preventDefault();e.returnValue=''}});
 
 /* ---------- routing / render ---------- */
-const TABS=['board','courses','draft','programs','rooms','setup'];let tab='board';
+const TABS=['board','courses','draft','programs','rooms','setup'];
 function render(){
   build();renderKpi();renderNote();
   $$('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
@@ -1107,7 +1123,7 @@ function render(){
   else if(tab==='draft')renderDraft();
   else if(tab==='rooms')renderRooms();
   else renderSetup();
-  $('#bUndo').disabled=!U.length;
+  paintUndo();
 }
 function route(){if(!booted)return;const h=location.hash.slice(1);tab=TABS.includes(h)?h:'board';render()}
 addEventListener('hashchange',route);
@@ -1121,6 +1137,7 @@ $('#vY').onchange=$('#vM').onchange=()=>{const ym=$('#vY').value+'-'+pad($('#vM'
 $('#vN').onchange=()=>{const v=+$('#vN').value;if(v>0&&allMode())S.view.from=toS(topN).slice(0,7);if(v>0&&S.view.months>0)topN=toN(S.view.from+'-01');setView('months',v)};
 $('#vT').onchange=e=>setView('temp',e.target.checked);
 $('#vU').onchange=e=>setView('unused',e.target.checked);
+$('#vO').onchange=e=>setView('online',e.target.checked);
 $('#bCW').onclick=()=>{S.view.colW={};save();colRules();updSticky();toast('열 너비를 원래대로 되돌렸습니다')};
 $('#vW').onchange=e=>setView('hideWe',e.target.checked);
 $('#vC').onchange=e=>setView('cum',e.target.checked);
@@ -1132,7 +1149,7 @@ const gwRO=new ResizeObserver(()=>{if(tab==='board'){const n=topN;cacheRows();if
 document.fonts?.ready?.then(()=>{if(tab==='board'){cacheRows();if(!userMoved)scrollToN(topN)}});
 $('#grid').addEventListener('mouseover',e=>{const tr=e.target.closest('tbody tr[data-n]');if(tr===hovTr)return;hovTr?.classList.remove('hov');hovTr=tr;tr?.classList.add('hov')});
 $('#grid').addEventListener('mouseleave',()=>{hovTr?.classList.remove('hov');hovTr=null;flowOff()});
-$('#grid').addEventListener('mouseover',e=>{if(BD?.on)return;const td=e.target.closest('td[data-c]'),id=td?.dataset.c;if(id&&MOVED.has(id))flowOn(id);else if(FLOW!=null&&id!==FLOW)flowOff()});$('#bUndo').onclick=undo;
+$('#grid').addEventListener('mouseover',e=>{if(BD?.on)return;const td=e.target.closest('td[data-c]'),id=td?.dataset.c;if(id&&MOVED.has(id))flowOn(id);else if(FLOW!=null&&id!==FLOW)flowOff()});
 $('#bNew').onclick=$('#cNew').onclick=()=>openEditor();
 $('#bNewM').onclick=()=>S.view.mb==='grid'?openEditor():openEditor(null,{start:toS(curDay())});
 $$('input[name=mb]').forEach(x=>x.onchange=()=>setView('mb',x.value));
@@ -1374,7 +1391,11 @@ $('#note').onclick=async e=>{
   }
 };
 $('#dReset').onclick=async()=>{const v=await ask('전체 초기화',`<p>과정 정보 ${S.programs.length}개, 배정 ${S.courses.length}개와 강의장·임시 강의장·공휴일 설정을 처음 상태로 되돌립니다.${MODE.db?' NeonDB에 저장된 데이터라서 함께 쓰는 모든 사람에게 적용됩니다.':''} 되돌리기로 복구할 수 있지만, 필요하면 먼저 백업하세요.</p>`,[{t:'취소',v:null},{t:'초기화',v:1,d:1}]);if(v)commit(()=>{S=fresh(false)},'초기화했습니다')};
-$('#toast').onclick=e=>{if(e.target.id==='tU'){$('#toast').hidden=true;undo()}};
+$('#toast').onclick=e=>{if(e.target.id==='tU'){$('#toast').hidden=true;undo()}if(e.target.id==='tR'){$('#toast').hidden=true;redo()}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-undo],[data-redo]');if(!b||b.disabled)return;b.hasAttribute('data-undo')?undo():redo()});
+// Ctrl+Z 되돌리기 · Ctrl+Y / Ctrl+Shift+Z 다시 실행 (입력 칸이나 창 안에서는 원래 동작)
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=e.key.toLowerCase();if(k!=='z'&&k!=='y')return;
+  if(e.target.closest('input,textarea,select,[contenteditable]')||$('dialog[open]'))return;e.preventDefault();(k==='y'||e.shiftKey)?redo():undo()});
 const dlg=$('#dlg');
 dlg.addEventListener('input',e=>{if(e.target.id==='f-col'){E.color=okColor(e.target.value);paintSw();return}if(e.target.closest('.add'))return;readE();eErr('');updateRes()});
 // 종료일 달력은 시작일부터: 시작일을 고르면 종료일의 최소값을 맞추고, 비었거나 앞서면 시작일로 채웁니다
