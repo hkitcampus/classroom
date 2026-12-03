@@ -311,7 +311,7 @@ function renderDay(){
     const items=l.map(e=>{const{c,d,i,r}=e,pv=r.days[i-1],nx=r.days[i+1],mvd=MOVED.has(c.id),bits=[`${i+1}/${r.days.length}일째`,`${fh(d.h)}시간`];
       if(d.on&&!on)bits.push('비대면 수업일');if(d.ex)bits.push('휴일훈련');if(i===0)bits.push('개강');if(i===r.days.length-1)bits.push('종료');
       if(mvd&&pv&&pv.rm!==d.rm)bits.push(`${rname(pv.rm)}에서 옮겨 옴`);if(mvd&&nx&&nx.rm!==d.rm)bits.push(`${md(nx.n)}부터 ${rname(nx.rm)}`);
-      return`<button type="button" class="dk${d.on&&!on?' don':''}" data-c="${c.id}" style="--c:${c.color}"><span class="nm">${esc(c.name)}${c.cohort?' '+esc(c.cohort):''}</span><span class="dm">${esc(bits.join(' · '))}</span><span class="dr">${dot(toS(r.start))} ~ ${dot(toS(r.end))}${c.trainees!=null?` · ${c.trainees}명`:''}</span></button>`}).join('');
+      return`<button type="button" class="dk${stCls(c)}${d.on&&!on?' don':''}" data-c="${c.id}" style="--c:${c.color}"><span class="nm">${esc(c.name)}${c.cohort?' '+esc(c.cohort):''}</span><span class="dm">${esc(bits.join(' · '))}</span><span class="dr">${dot(toS(r.start))} ~ ${dot(toS(r.end))}${c.trainees!=null?` · ${c.trainees}명`:''}</span></button>`}).join('');
     const off=offs.length?`<p class="doff">휴강: ${offs.map(c=>esc(lab(c))).join(', ')}</p>`:'';
     const empty=!l.length&&!on?`<button type="button" class="de" data-r="${col.id}">${we||hol?'쉬는 날':'비어 있음'} · 눌러서 배정</button>`:'';
     return`<article class="dc${t?' tmp':''}${on?' onl':''}${face.length>1&&!t?' bad':''}"><header><b>${esc(col.name)}</b><small>${esc(meta)}</small>${face.length>1&&!t?'<span class="chip bad">중복</span>':''}</header>${items}${off}${empty}</article>`;
@@ -332,6 +332,8 @@ $('#dayv').addEventListener('change',e=>{if(e.target.id==='dD'&&isDate(e.target.
   $('#dayv').addEventListener('pointerdown',e=>{sw=e.pointerType==='touch'&&!e.target.closest('input,select')?{x:e.clientX,y:e.clientY}:null});
   $('#dayv').addEventListener('pointerup',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;sw=null;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.6)goDay(dx<0?1:-1)});
   $('#dayv').addEventListener('pointercancel',()=>sw=null);}
+// 과정 상태에 따른 현황표 표시: 운영 중은 그대로, 예정은 조금 흐리게(cs-p), 종료는 다른 모양(cs-e)
+const stCls=c=>({'st-p':' cs-p','st-e':' cs-e'})[status(c)[1]]||'';
 function cell(r,n,t0,o0){
   // '비대면 표시'를 끄면 강의장 열에서도 병행 과정의 비대면 수업일은 비워 둡니다
   const t=isT(r.id),on=isOn(r.id),base='rc'+(t?' tc':'')+(t0?' t0':'')+(o0?' o0':''),l0=OCC.get(r.id)?.get(n),l=l0&&!S.view.online?l0.filter(e=>!e.d.on):l0;
@@ -342,14 +344,14 @@ function cell(r,n,t0,o0){
     const mvd=MOVED.has(c.id),pv=e.r.days[e.i-1],nx=e.r.days[e.i+1],mIn=mvd&&!st&&pv&&pv.rm!==d.rm,mOut=mvd&&!en&&nx&&nx.rm!==d.rm;
     let nm=esc(c.short||c.name);if(st)nm='▶ '+nm+(c.cohort?' '+esc(c.cohort):'');else if(mIn)nm='↪ '+nm+(c.cohort?' '+esc(c.cohort):'');else if(en)nm+=' 종료';
     const bd=S.view.cum?`${fh(d.cum)}/${fh(c.total)}`:fh(d.h);
-    let tip=`${c.name}${c.cohort?' '+c.cohort:''}${d.on?' · 비대면':' · 대면'}\n${e.i+1}일차 / ${last+1}일 · ${fh(d.h)}시간 (누적 ${fh(d.cum)}/${fh(c.total)})\n${dot(toS(e.r.start))} ~ ${dot(toS(e.r.end))}${d.ex?'\n휴일훈련 (주말·공휴일 수업)':''}`;
+    let tip=`${c.name}${c.cohort?' '+c.cohort:''}${d.on?' · 비대면':' · 대면'}\n${e.i+1}일차 / ${last+1}일 · ${fh(d.h)}시간 (누적 ${fh(d.cum)}/${fh(c.total)})\n${dot(toS(e.r.start))} ~ ${dot(toS(e.r.end))}\n상태: ${status(c)[0]}${d.ex?'\n휴일훈련 (주말·공휴일 수업)':''}`;
     if(mvd)tip+=`\n강의장 변경: ${moveText(c,e.r)}${mIn?`\n${rname(pv.rm)}에서 옮겨 온 첫날`:''}${mOut?`\n다음 훈련일(${md(nx.n)})부터 ${rname(nx.rm)}`:''}\n마우스를 올리면 이어지는 강의장을 화살표로 보여 줍니다`;
     for(const x of rest)tip+=`\n\n같은 날: ${lab(x.c)} · ${x.d.on?'비대면':'대면'} ${fh(x.d.h)}시간`;
     const tags=(mOut?`<i class="tg tgm">→${esc(rname(nx.rm))}</i>`:'')+(dOn?'<i class="tg tgo">비대면</i>':'')+(d.ex?'<i class="tg">휴일훈련</i>':'')+rest.map(x=>`<i class="tg tgo" style="--c:${x.c.color}">+${esc(x.c.short||x.c.name)}${x.d.on&&!on?' 비대면':''}</i>`).join('');
-    return`<td class="${base} k${dOn?' onl':''}${st?' st':''}${en?' en':''}${mIn?' mvin':''}${mOut?' mvout':''}" style="--c:${c.color}" data-c="${c.id}" title="${esc(tip)}"><div class="ci"><span class="nm">${nm}</span>${tags}<span class="hb${chg?' chg':''}">${bd}</span></div></td>`;
+    return`<td class="${base} k${stCls(c)}${dOn?' onl':''}${st?' st':''}${en?' en':''}${mIn?' mvin':''}${mOut?' mvout':''}" style="--c:${c.color}" data-c="${c.id}" title="${esc(tip)}"><div class="ci"><span class="nm">${nm}</span>${tags}<span class="hb${chg?' chg':''}">${bd}</span></div></td>`;
   }
   const o=OFF.get(r.id)?.get(n);
-  if(o&&o.length){const c=o[0],m=c.offs.find(x=>x.d===toS(n))?.m||'';return`<td class="${base} off" style="--c:${c.color}" data-c="${c.id}" title="${esc(lab(c)+' 휴강'+(m?' · '+m:''))}"><div class="ci"><span class="nm">휴강 · ${esc(m||c.short||c.name)}</span></div></td>`}
+  if(o&&o.length){const c=o[0],m=c.offs.find(x=>x.d===toS(n))?.m||'';return`<td class="${base} off${stCls(c)}" style="--c:${c.color}" data-c="${c.id}" title="${esc(lab(c)+' 휴강'+(m?' · '+m:''))}"><div class="ci"><span class="nm">휴강 · ${esc(m||c.short||c.name)}</span></div></td>`}
   return`<td class="${base} e" data-r="${r.id}" data-n="${n}"></td>`;
 }
 let topN=TODAY,NS=[],TOPS=[],theadH=0,hovTr=null,userMoved=false,curCols=[],RZ=null,justRZ=false;
@@ -756,7 +758,7 @@ function openEditor(id,preset,copy){
       <div class="add"><input type="date" id="o-from" aria-label="휴강 시작일"><span>~</span><input type="date" id="o-to" aria-label="휴강 종료일(선택)"><input id="o-memo" class="grow" placeholder="사유" aria-label="휴강 사유"><button type="button" class="btn sm" id="o-add">추가</button></div>
       <p class="hint">기간으로 넣으면 그 안의 평일만 등록합니다.</p>
     </fieldset>
-    <fieldset><legend>특정일 교육시간·방식 변경</legend>
+    <fieldset><legend>특정일 교육시간·방식</legend>
       <ul class="xl" id="v-list"></ul>
       <div class="add"><input type="date" id="v-from" aria-label="시작일"><span>~</span><input type="date" id="v-to" aria-label="종료일(선택)"><span class="u" id="v-h-w"><input type="number" id="v-h" min="0" max="24" step="0.5" inputmode="decimal" placeholder="기본" aria-label="교육시간(비우면 1일 훈련시간)" style="width:5.5em"><i>시간</i></span><select id="v-mode" aria-label="교육 방식"><option value="face">대면</option><option value="online">비대면</option><option value="hol">휴일훈련</option><option value="move">강의장 변경</option></select><select id="v-room" aria-label="옮겨 갈 강의장" hidden>${S.rooms.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select><label class="vend" id="v-end-w" hidden><input type="checkbox" id="v-end">과정 끝까지</label><input id="v-memo" class="grow" placeholder="사유" aria-label="사유"><button type="button" class="btn sm" id="v-add">추가</button></div>
       <p class="hint" id="v-ov-h">기간으로 넣으면 그 안의 평일만 등록합니다. 시간을 비우면 1일 훈련시간을 그대로 쓰고, 0시간은 휴강과 같습니다. 주말·공휴일에 수업하려면 ‘휴일훈련’을 고르세요.</p>
