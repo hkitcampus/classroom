@@ -70,6 +70,18 @@ CREATE TABLE IF NOT EXISTS course_hour_overrides (
   PRIMARY KEY (course_id, day)
 );
 
+-- 과정별 강의장 변경: start_day 부터 end_day 까지(비어 있으면 과정이 끝날 때까지) room_id 강의장에서 진행
+-- 같은 날에 여러 변경이 겹치면 시작일이 늦은 것이 적용됩니다
+CREATE TABLE IF NOT EXISTS course_room_moves (
+  course_id  text NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  start_day  date NOT NULL,
+  end_day    date CHECK (end_day IS NULL OR end_day >= start_day),
+  room_id    text NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  memo       text NOT NULL DEFAULT '',
+  PRIMARY KEY (course_id, start_day)
+);
+CREATE INDEX IF NOT EXISTS course_room_moves_room_idx ON course_room_moves (room_id);
+
 -- 공휴일 (종료일 계산과 현황표 '구분' 열에 사용)
 CREATE TABLE IF NOT EXISTS holidays (
   day   date PRIMARY KEY,
