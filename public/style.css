@@ -226,6 +226,16 @@ body.rzing,body.rzing *{cursor:col-resize!important;user-select:none}
 .lg .mvl{position:relative;width:24px;height:0;border:0;border-top:2px dashed var(--red);border-radius:0;margin-right:4px}
 .lg .mvl::after{content:"";position:absolute;right:-6px;top:-6px;border:5px solid transparent;border-left:7px solid var(--red)}
 .tb small.mvn{color:var(--red)}
+/* ── 현황표 끌어 옮기기 ── */
+.g tr>td.k,.g tr>td.off[data-c]{cursor:grab}
+body.bdrag,body.bdrag *{cursor:grabbing!important;user-select:none}
+.g.bdrag td.dsrc{opacity:.35}
+.g td.dpk{box-shadow:inset 0 0 0 2px var(--dc)!important;background-image:linear-gradient(color-mix(in srgb,var(--dc) 24%,transparent),color-mix(in srgb,var(--dc) 24%,transparent))!important;opacity:1!important}
+.g td.dpx{box-shadow:inset 0 0 0 2px var(--red)!important;background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--red) 32%,transparent) 0 4px,transparent 4px 8px)!important;opacity:1!important}
+#bdtip{position:fixed;z-index:70;pointer-events:none;display:grid;gap:2px;max-width:340px;padding:9px 12px;border-radius:12px;background:var(--bg);color:var(--ink2);border:1px solid var(--hair);box-shadow:var(--sh2);font-size:13px;line-height:1.45}
+#bdtip[hidden]{display:none}
+#bdtip b{color:var(--ink);font-size:14px}
+#bdtip .muted{font-size:12px}
 .vend{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--ink2);white-space:nowrap;cursor:pointer;min-height:40px}
 .vend input{min-height:0;width:16px;height:16px;accent-color:var(--pri)}
 
