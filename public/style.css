@@ -425,6 +425,7 @@ legend small,.f small{font-weight:400;color:var(--mut);font-size:13px}
 .res{background:var(--callout);border-radius:12px;padding:16px 20px;margin-bottom:16px;color:var(--ink)}
 .per{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;font-size:20px;font-weight:700;letter-spacing:-.25px;font-variant-numeric:tabular-nums;line-height:1.3;color:var(--ink)}
 .per .ar{color:var(--mut);font-weight:400}
+.per .stay{align-self:center;font-size:13px;font-weight:600;letter-spacing:0;color:var(--ink2);background:var(--bg);border:1px solid var(--line2);border-radius:999px;padding:1px 10px;white-space:nowrap}
 .rs{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:14px;color:var(--ink2)}
 .rs b{color:var(--ink);font-size:16px;font-variant-numeric:tabular-nums}
 .res p{margin:8px 0 0;font-size:14px}
@@ -444,6 +445,15 @@ legend small,.f small{font-weight:400;color:var(--mut);font-size:13px}
 .xl em{font-style:normal;color:var(--amb);font-size:13px;margin-left:4px}
 .xl li.out{opacity:.62}
 .xl li.emp{color:var(--mut);border:0;padding:2px 0}
+/* 목록 한 줄: 좁으면 줄바꿈해서 글자가 겹치지 않게 */
+.xl li{flex-wrap:wrap;row-gap:4px}
+.xl .dt,.xl .hh,.xl .tg{flex:none;white-space:nowrap}
+.xl .mm{flex:1 1 7em}
+.xl .xb{display:flex;gap:4px;flex:none;margin-left:auto}
+/* 수정 중인 항목과 입력 줄 */
+.xl li.ing{background:var(--callout);box-shadow:inset 3px 0 0 var(--pri);padding-left:10px;padding-right:6px;border-radius:6px;opacity:1}
+.add.ing{background:var(--callout);border-radius:8px;padding:6px;box-shadow:inset 0 0 0 1px var(--pri)}
+.add.ing #o-add,.add.ing #v-add{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
 .add{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .add .grow{flex:1;min-width:7em}
 .ef{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 24px;border-top:1px solid var(--line);background:var(--soft);border-radius:0 0 16px 16px}
