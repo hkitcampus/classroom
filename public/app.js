@@ -10,7 +10,7 @@ const THEMES={paper:'페이퍼',mint:'민트',lavender:'라벤더',night:'나이
 const OLD_THEMES={dark:'night',forest:'mint'}; // 예전 테마를 고른 기기는 가장 가까운 새 테마로 이어갑니다
 const SORTS={name:'과정명',cohort:'회차',trainees:'수강생',daily:'1일',room:'강의장',start:'시작일',end:'종료일',status:'상태',fee:'훈련비'};
 // 과정 정보: 사업명과 단가 선택지
-const BIZ=['KDT','KND','KDC','일경험','기타'],PRICES=[9477,12100,14500,14580,18150,24500];
+const BIZ=['KND','KDT','KDC','일경험','기타'],PRICES=[9477,12100,14500,14580,18150,24500];
 const PSORTS={biz:'사업명',name:'과정명',total:'훈련시간',price:'단가',runs:'배정'};
 const won=n=>n==null?'미정':Number(n).toLocaleString('ko-KR')+'원';
 const pad=n=>String(n).padStart(2,'0');
@@ -99,7 +99,7 @@ function norm(o){
   hydrate(s);
   if(!/^\d{4}-\d{2}$/.test(s.view.from))s.view.from=todayS.slice(0,7);
   s.view.colW=Object.fromEntries(Object.entries(s.view.colW&&typeof s.view.colW==='object'?s.view.colW:{}).filter(([k,v])=>/^(s[012]|[RT][0-9A-Za-z_-]{1,39}|ON\d{1,3})$/.test(k)&&+v>=16&&+v<=800).map(([k,v])=>[k,Math.round(+v)]));
-  s.view.unused=!!s.view.unused;s.view.mb=s.view.mb==='grid'?'grid':'day';s.view.online=s.view.online!==false;s.view.desk=!!s.view.desk;
+  s.view.unused=!!s.view.unused;s.view.hidR=Array.isArray(s.view.hidR)?[...new Set(s.view.hidR.filter(x=>typeof x==='string'&&/^[RT][0-9A-Za-z_-]{1,39}$/.test(x)))].slice(0,300):[];s.view.mb=s.view.mb==='grid'?'grid':'day';s.view.online=s.view.online!==false;s.view.desk=!!s.view.desk;
   s.view.theme=OLD_THEMES[s.view.theme]||s.view.theme;s.view.theme=THEMES[s.view.theme]?s.view.theme:'';
   {const cs=s.view.csort;s.view.csort=cs&&(SORTS[cs.k]||cs.k==='manual')?{k:cs.k,d:cs.d===-1?-1:1}:{k:'start',d:1}}
   {const ps=s.view.psort;s.view.psort=ps&&(PSORTS[ps.k]||ps.k==='manual')?{k:ps.k,d:ps.d===-1?-1:1}:{k:'manual',d:1}}
@@ -304,9 +304,10 @@ const curDay=()=>DAYN??TODAY;
 function renderDay(){
   const box=$('#dayv');if(!box)return;
   const n=curDay(),hol=HOL.get(n),wk=dow(n),we=wk===0||wk===6;
-  const lanes=S.view.online?LANES.filter(l=>OCC.get(l.id)?.get(n)?.length):[],cols=[...S.rooms,...lanes,...(S.view.temp?S.temps:[])];
-  let used=0;
+  const hr=new Set(S.view.hidR),lanes=S.view.online?LANES.filter(l=>OCC.get(l.id)?.get(n)?.length):[],cols=[...S.rooms,...lanes,...(S.view.temp?S.temps:[])];
+  let used=S.rooms.filter(c=>hr.has(c.id)&&(OCC.get(c.id)?.get(n)||[]).some(e=>!e.d.on)).length;
   const card=col=>{
+    if(hr.has(col.id)&&!isOn(col.id))return`<article class="dc dhc${isT(col.id)?' tmp':''}"><header><b>${esc(col.name)}</b><small>감춤</small>${swHtml(col.id,col.name,true)}</header></article>`;
     const t=isT(col.id),on=isOn(col.id),l=(OCC.get(col.id)?.get(n)||[]).filter(e=>S.view.online||!e.d.on),face=l.filter(e=>!e.d.on),offs=OFF.get(col.id)?.get(n)||[];
     if(!t&&!on&&face.length)used++;
     const meta=on?'강의장 없이 진행':t?'임시 편성':[col.room,col.cap?col.cap+'명':'',col.area?col.area+'㎡':''].filter(Boolean).join(' · ');
@@ -316,7 +317,7 @@ function renderDay(){
       return`<button type="button" class="dk${stCls(c)}${d.on&&!on?' don':''}" data-c="${c.id}" style="--c:${c.color}"><span class="nm">${esc(c.name)}${c.cohort?' '+esc(c.cohort):''}</span><span class="dm">${esc(bits.join(' · '))}</span><span class="dr">${dot(toS(r.start))} ~ ${dot(toS(r.end))}${c.trainees!=null?` · ${c.trainees}명`:''}</span></button>`}).join('');
     const off=offs.length?`<p class="doff">휴강: ${offs.map(c=>esc(lab(c))).join(', ')}</p>`:'';
     const empty=!l.length&&!on?`<button type="button" class="de" data-r="${col.id}">${we||hol?'쉬는 날':'비어 있음'} · 눌러서 배정</button>`:'';
-    return`<article class="dc${t?' tmp':''}${on?' onl':''}${face.length>1&&!t?' bad':''}"><header><b>${esc(col.name)}</b><small>${esc(meta)}</small>${face.length>1&&!t?'<span class="chip bad">중복</span>':''}</header>${items}${off}${empty}</article>`;
+    return`<article class="dc${t?' tmp':''}${on?' onl':''}${face.length>1&&!t?' bad':''}"><header><b>${esc(col.name)}</b><small>${esc(meta)}</small>${face.length>1&&!t?'<span class="chip bad">중복</span>':''}${on?'':swHtml(col.id,col.name,false)}</header>${items}${off}${empty}</article>`;
   };
   const cards=cols.map(card).join(''),real=S.rooms.length;
   box.innerHTML=`<div class="dnav"><button type="button" class="btn ic" data-dd="-1" aria-label="전날">&#8249;</button><input type="date" id="dD" value="${toS(n)}" aria-label="날짜"><button type="button" class="btn ic" data-dd="1" aria-label="다음날">&#8250;</button><button type="button" class="btn" data-dd="0"${n===TODAY?' disabled':''}>오늘</button></div>
@@ -326,6 +327,7 @@ function renderDay(){
 const goDay=k=>{DAYN=k===0?TODAY:curDay()+k;renderDay()};
 $('#dayv').addEventListener('click',e=>{
   const b=e.target.closest('[data-dd]');if(b)return goDay(+b.dataset.dd);
+  const hx=e.target.closest('[data-hx]');if(hx)return toggleRoom(hx.dataset.hx);
   const k=e.target.closest('.dk');if(k)return openEditor(k.dataset.c);
   const r=e.target.closest('.de');if(r)return openEditor(null,isOn(r.dataset.r)?{mode:'online',start:toS(curDay())}:{room:r.dataset.r,start:toS(curDay())});
 });
@@ -365,19 +367,38 @@ function boardCols(){
   if(!real.length)real=allR;
   return{cols:[...real,...onCols,...tmp],hid:allR.length-real.length+allT.length-tmp.length};
 }
+// ── 강의장 감추기: 현황표 머리글의 강의장 이름 옆 스위치로 켜고 끕니다 ──
+// 끈 강의장은 좁은 열로 접혀 이름과 스위치만 남고(과정이 있는 날은 색만 옅게), 다시 켜면 원래대로 보입니다.
+// 화면 설정이라 이 브라우저에만 저장됩니다.
+let HIDC=new Set();
+const swHtml=(id,name,off)=>`<button type="button" class="hx" data-hx="${id}" role="switch" aria-checked="${off?'false':'true'}" aria-label="${esc(name)} 보이기" title="${off?'다시 보기':'감추기'}"><i></i></button>`;
+function toggleRoom(id){
+  const hr=new Set(S.view.hidR),off=!hr.has(id);if(off)hr.add(id);else hr.delete(id);
+  S.view.hidR=[...hr];save();render();
+  toast(off?`${rname(id)} 감춤 · 이름 옆 스위치를 다시 켜면 보입니다`:`${rname(id)} 다시 보기`);
+}
+// 접힌 열의 칸: 내용 없이 과정이 있는 날만 색을 옅게 칠합니다
+function hcell(r,n,t0,o0){
+  const base='rc hcol'+(isT(r.id)?' tc':'')+(t0?' t0':'')+(o0?' o0':''),l=(OCC.get(r.id)?.get(n)||[]).filter(e=>!e.d.on),o=OFF.get(r.id)?.get(n)||[];
+  if(l.length)return`<td class="${base} occ${l.length>1?' x':''}" style="--c:${l[0].c.color}" title="${esc(rname(r.id)+' (감춤) · '+l.map(e=>lab(e.c)).join(' / '))}"></td>`;
+  if(o.length)return`<td class="${base} hoff" style="--c:${o[0].color}" title="${esc(rname(r.id)+' (감춤) · '+lab(o[0])+' 휴강')}"></td>`;
+  return`<td class="${base}"></td>`;
+}
 const PAD={s1:13,s2:14};
 function colRules(){
   const W=S.view.colW||{},keys=['s0','s1','s2',...curCols.map(c=>c.id)];let css='';
-  keys.forEach((k,i)=>{const w=W[k];if(!w)return;const sel=`.g tr:not(.mo)>:nth-child(${i+1})`;css+=`${sel}{width:${w}px;min-width:${w}px;max-width:${w}px}${sel}>div{max-width:${Math.max(4,w-(PAD[k]||17))}px}`});
+  keys.forEach((k,i)=>{const w=HIDC.has(k)?58:W[k];if(!w)return;const sel=`.g tr:not(.mo)>:nth-child(${i+1})`;css+=`${sel}{width:${w}px;min-width:${w}px;max-width:${w}px}${sel}>div{max-width:${Math.max(4,w-(PAD[k]||17))}px}`});
   $('#cw').textContent=css;
 }
 function updSticky(){const g=$('#grid'),th=g.querySelectorAll('thead th');if(th.length<2)return;g.style.setProperty('--l1',th[0].offsetWidth+'px');g.style.setProperty('--l2',(th[0].offsetWidth+th[1].offsetWidth)+'px')}
 function renderGrid(){
-  const v=S.view,[a,b]=range(),{cols,hid}=boardCols(),gw=$('#gw'),sl=gw.scrollLeft;curCols=cols;
+  const v=S.view,[a,b]=range(),{cols,hid}=boardCols(),gw=$('#gw'),sl=gw.scrollLeft;curCols=cols;HIDC=new Set(v.hidR.filter(id=>!isOn(id)));
   $('#vUn').textContent=hid?`(${hid}곳 숨김)`:'';
   const rz=k=>`<span class="rz" data-k="${k}" title="끌어서 너비 조절 · 두 번 누르면 원래대로"></span>`;
   let h=`<thead><tr><th class="s0"><div class="tx">날짜</div>${rz('s0')}</th><th class="s1"><div class="tx">요일</div>${rz('s1')}</th><th class="s2"><div class="tx">구분</div>${rz('s2')}</th>`;
-  cols.forEach((r,i)=>{const t=isT(r.id),t0=t&&!isT(cols[i-1]?.id),on=isOn(r.id),o0=on&&!isOn(cols[i-1]?.id);const sub=t?'임시 편성':on?'강의장 없이 진행':rsub(r);h+=`<th class="rh${t?' tc':''}${t0?' t0':''}${on?' oh':''}${o0?' o0':''}" data-h="${r.id}"><div class="tx"><b>${esc(r.name)}</b><small>${esc(sub)||'&nbsp;'}</small></div>${rz(r.id)}</th>`});
+  cols.forEach((r,i)=>{const t=isT(r.id),t0=t&&!isT(cols[i-1]?.id),on=isOn(r.id),o0=on&&!isOn(cols[i-1]?.id);const sub=t?'임시 편성':on?'강의장 없이 진행':rsub(r);const off=HIDC.has(r.id);
+    h+=off?`<th class="rh hcol${t?' tc':''}${t0?' t0':''}" data-h="${r.id}" title="${esc(r.name)} (감춤)"><div class="tx"><span class="rhd">${swHtml(r.id,r.name,true)}</span><small>${esc(r.name)}</small></div></th>`
+      :`<th class="rh${t?' tc':''}${t0?' t0':''}${on?' oh':''}${o0?' o0':''}" data-h="${r.id}"><div class="tx"><span class="rhd"><b>${esc(r.name)}</b>${on?'':swHtml(r.id,r.name,false)}</span><small>${esc(sub)||'&nbsp;'}</small></div>${rz(r.id)}</th>`});
   h+='</tr></thead><tbody>';
   let lm='';
   for(let n=a;n<=b;n++){
@@ -387,7 +408,7 @@ function renderGrid(){
     const cls=[we?'we':'',hol?'ho':'',w===6&&!hol?'rsat':'',w===0||hol?'rsun':'',td?'td':'',n<TODAY?'past':'',w===1?'mon':''].filter(Boolean).join(' ');
     const gb=td?(hol?'오늘 · '+esc(hol):'오늘'):(hol?esc(hol):'');
     h+=`<tr class="${cls}" data-n="${n}"><td class="s0"><div class="tx">${s.slice(5).replace('-','.')}</div></td><td class="s1${w===0?' sun':w===6?' sat':''}"><div class="tx">${WK[w]}</div></td><td class="s2"><div class="tx">${gb}</div></td>`;
-    cols.forEach((r,i)=>{h+=cell(r,n,isT(r.id)&&!isT(cols[i-1]?.id),isOn(r.id)&&!isOn(cols[i-1]?.id))});
+    cols.forEach((r,i)=>{const t0=isT(r.id)&&!isT(cols[i-1]?.id),o0=isOn(r.id)&&!isOn(cols[i-1]?.id);h+=HIDC.has(r.id)?hcell(r,n,t0,o0):cell(r,n,t0,o0)});
     h+='</tr>';
   }
   colRules();
@@ -1053,7 +1074,7 @@ function cv(rid,n){
   const o=OFF.get(rid)?.get(n);if(o&&o.length)return['휴강 · '+lab(o[0]),''];return['',''];
 }
 function boardAOA(){
-  const[a,b]=range(),cols=boardCols().cols,h1=['날짜','요일','구분'],h2=['','',''];
+  const hr=new Set(S.view.hidR),[a,b]=range(),cols=boardCols().cols.filter(c=>!hr.has(c.id)),h1=['날짜','요일','구분'],h2=['','',''];
   cols.forEach(r=>{h1.push(r.name+(isT(r.id)?' (임시)':''),'');h2.push('과정','시간')});
   const rows=[h1,h2];
   for(let n=a;n<=b;n++){const row=[toS(n),WK[dow(n)],HOL.get(n)||''];cols.forEach(r=>row.push(...cv(r.id,n)));rows.push(row)}
@@ -1290,6 +1311,7 @@ $('#grid').addEventListener('pointerup',endRZ);$('#grid').addEventListener('poin
 $('#grid').addEventListener('dblclick',e=>{const hd=e.target.closest('.rz');if(!hd)return;delete S.view.colW[hd.dataset.k];save();colRules();updSticky()});
 $('#grid').onclick=e=>{
   if(justRZ||BDskip||e.target.closest('.rz'))return;
+  const hx=e.target.closest('[data-hx]');if(hx)return toggleRoom(hx.dataset.hx);
   const td=e.target.closest('td');
   if(td&&td.dataset.c)return openEditor(td.dataset.c);
   if(td&&td.dataset.r)return openEditor(null,isOn(td.dataset.r)?{mode:'online',start:toS(+td.dataset.n)}:{room:td.dataset.r,start:toS(+td.dataset.n)});
@@ -1340,7 +1362,7 @@ function bdTip(p){
 function bdUpd(){
   if(!BD?.on)return;
   const td=document.elementFromPoint(BD.lx,BD.ly)?.closest('#grid td'),tr=td?.closest('tbody tr[data-n]');
-  if(tr&&td.cellIndex>=3){const col=curCols[td.cellIndex-3];if(col){BD.n1=+tr.dataset.n;BD.col1=col.id}}
+  if(tr&&td.cellIndex>=3){const col=curCols[td.cellIndex-3];if(col&&!HIDC.has(col.id)){BD.n1=+tr.dataset.n;BD.col1=col.id}}
   const k=BD.n1+'|'+BD.col1;if(k!==BD.k){BD.k=k;BD.p=bdPlan(BD);bdPaint(BD.p)}
   bdTip(BD.p);
 }
@@ -1464,15 +1486,22 @@ async function pasteAt(src,colId,n){
   if(v==='over')add(()=>{S.courses=S.courses.filter(x=>!ids.includes(x.id))},` · 겹친 ${cs.length}개 과정 삭제`);
   else if(v==='push')add(()=>pushApply(pl),` · ${pl.moves.length}개 과정 뒤로 밀기`);
 }
+const ICO={copy:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+  paste:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11h6M9 15h4"/></svg>',
+  edit:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  add:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  x:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'};
+// 툴박스: 마우스 커서 위치가 툴박스의 왼쪽 위가 되게 엽니다 (화면 끝에 걸리면 보이는 만큼만 안쪽으로 당깁니다)
 function showCtx(x,y,head,items){
   let m=$('#ctx');
   if(!m){m=document.createElement('div');m.id='ctx';m.setAttribute('role','menu');m.hidden=true;document.body.appendChild(m);
     m.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b||b.disabled)return;const f=CTX?.[+b.dataset.i]?.f;closeCtx();f?.()});
+    m.addEventListener('contextmenu',e=>e.preventDefault());
     m.addEventListener('keydown',e=>{if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;e.preventDefault();const bs=[...m.querySelectorAll('button:not([disabled])')],i=bs.indexOf(document.activeElement);bs[(i+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length]?.focus()})}
   CTX=items;
-  m.innerHTML=(head?`<div class="cxh">${head}</div>`:'')+items.map((it,i)=>it.sep?'<hr>':`<button type="button" role="menuitem" data-i="${i}"${it.dis?' disabled':''}${it.p?' class="pri"':''}><span>${it.t}</span>${it.s?`<small>${it.s}</small>`:''}</button>`).join('');
+  m.innerHTML=(head?`<div class="cxh">${head}</div>`:'')+items.map((it,i)=>it.sep?'<hr>':`<button type="button" role="menuitem" data-i="${i}"${it.dis?' disabled':''}${it.p?' class="pri"':''}>${it.ic?ICO[it.ic]:'<i></i>'}<span class="ct"><span>${it.t}</span>${it.s?`<small>${it.s}</small>`:''}</span></button>`).join('');
   m.hidden=false;const w=m.offsetWidth,h=m.offsetHeight;
-  m.style.left=Math.max(8,Math.min(innerWidth-w-8,x))+'px';m.style.top=Math.max(8,y+h>innerHeight-8?y-h:y)+'px';
+  m.style.left=Math.max(4,Math.min(x,innerWidth-w-4))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-h-4))+'px';
   m.querySelector('button:not([disabled])')?.focus({preventScroll:true});
 }
 function closeCtx(){const m=$('#ctx');if(m&&!m.hidden){m.hidden=true;CTX=null}}
@@ -1483,20 +1512,23 @@ addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#ctx')&&!$('#ctx
 $('#grid').addEventListener('contextmenu',e=>{
   if(BD?.on)return;
   const td=e.target.closest('tbody td'),tr=td?.closest('tr[data-n]');if(!tr||td.cellIndex<3)return;
-  const col=curCols[td.cellIndex-3];if(!col)return;
+  const col=curCols[td.cellIndex-3];if(!col||HIDC.has(col.id))return;
+  e.preventDefault();
   const n=+tr.dataset.n,c=td.dataset.c?S.courses.find(x=>x.id===td.dataset.c):null;
   let src=CLIP?S.courses.find(x=>x.id===CLIP):null;if(CLIP&&!src){CLIP=null;markClip()}
-  if(!c&&!src)return;
-  e.preventDefault();
-  const items=[];let head='';
-  if(c){const r=SCH.get(c.id);head=`<b>${esc(lab(c))}</b><span>${esc(placeOf(c))}${r?` · ${md(r.start)}~${md(r.end)} · ${stay(r)}`:''}</span>`;
-    items.push({t:'과정 복사',s:'붙여넣을 날짜 칸에서 오른쪽 버튼',f:()=>copyCourse(c)},{t:'배정 수정',f:()=>openEditor(c.id)})}
-  if(src){
-    const p=pastePlan(src,col.id,n);if(items.length)items.push({sep:1});else head=`<b>복사한 과정</b><span>${esc(lab(src))}</span>`;
-    items.push(p.bad?{t:'여기에 붙여넣기',s:esc(p.bad),dis:1}:{t:`여기에 붙여넣기 · ${esc(p.c2.cohort||'다음 회차')}`,s:`${esc(p.where)} · ${esc(ymdw(toS(p.r2.start)))} 시작 ~ ${md(p.r2.end)}${p.cl.length?` · <em>${p.cl.length}일 겹침</em>`:''}`,p:1,f:()=>pasteAt(src,col.id,n)});
-    items.push({t:'복사 취소',f:()=>{CLIP=null;markClip();toast('복사를 취소했습니다')}});
-  }
+  const r=c&&SCH.get(c.id),p=src?pastePlan(src,col.id,n):null;
+  const head=`<b>${esc(col.name)} · ${esc(ymdw(toS(n)))}</b>${c?`<span><i class="sw" style="--c:${c.color}"></i>${esc(lab(c))}${r?` · ${md(r.start)}~${md(r.end)} · ${stay(r)}`:''}</span>`:''}`;
+  const items=[
+    c?{ic:'copy',t:'복사',s:`${esc(lab(c))} 과정`,f:()=>copyCourse(c)}:{ic:'copy',t:'복사',s:'과정이 있는 칸에서 쓸 수 있습니다',dis:1},
+    !src?{ic:'paste',t:'붙여넣기',s:'먼저 과정을 복사하세요',dis:1}
+      :p.bad?{ic:'paste',t:'붙여넣기',s:esc(p.bad),dis:1}
+      :{ic:'paste',t:`붙여넣기 · ${esc(lab(p.c2))}`,s:`${esc(ymdw(toS(p.r2.start)))} 시작 ~ ${md(p.r2.end)}${p.cl.length?` · <em>${p.cl.length}일 겹침</em>`:''}`,p:1,f:()=>pasteAt(src,col.id,n)},
+    {sep:1},
+    c?{ic:'edit',t:'배정 수정',f:()=>openEditor(c.id)}:{ic:'add',t:'여기에 새 과정 배정',f:()=>openEditor(null,isOn(col.id)?{mode:'online',start:toS(n)}:{room:col.id,start:toS(n)})}
+  ];
+  if(src)items.push({ic:'x',t:'복사 취소',s:`복사한 과정: ${esc(lab(src))}`,f:()=>{CLIP=null;markClip();toast('복사를 취소했습니다')}});
   showCtx(e.clientX,e.clientY,head,items);
+
 });
 $('#grid').addEventListener('pointerdown',e=>{
   if(e.button!==0||e.pointerType==='touch'||e.target.closest('.rz'))return;
