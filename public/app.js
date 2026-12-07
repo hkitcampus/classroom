@@ -308,7 +308,7 @@ function renderDay(){
   let used=S.rooms.filter(c=>hr.has(c.id)&&(OCC.get(c.id)?.get(n)||[]).some(e=>!e.d.on)).length;
   const card=col=>{
     if(hr.has(col.id)&&!isOn(col.id))return`<article class="dc dhc${isT(col.id)?' tmp':''}"><header><b>${esc(col.name)}</b><small>감춤</small>${swHtml(col.id,col.name,true)}</header></article>`;
-    const t=isT(col.id),on=isOn(col.id),l=(OCC.get(col.id)?.get(n)||[]).filter(e=>S.view.online||!e.d.on),face=l.filter(e=>!e.d.on),offs=OFF.get(col.id)?.get(n)||[];
+    const t=isT(col.id),on=isOn(col.id),l=(OCC.get(col.id)?.get(n)||[]).filter(e=>S.view.online||!e.d.on).sort((a,b)=>a.r.start-b.r.start||(a.c.id<b.c.id?-1:1)),face=l.filter(e=>!e.d.on),offs=OFF.get(col.id)?.get(n)||[];
     if(!t&&!on&&face.length)used++;
     const meta=on?'강의장 없이 진행':t?'임시 편성':[col.room,col.cap?col.cap+'명':'',col.area?col.area+'㎡':''].filter(Boolean).join(' · ');
     const items=l.map(e=>{const{c,d,i,r}=e,pv=r.days[i-1],nx=r.days[i+1],mvd=MOVED.has(c.id),bits=[`${i+1}/${r.days.length}일째`,`${fh(d.h)}시간`];
@@ -338,21 +338,38 @@ $('#dayv').addEventListener('change',e=>{if(e.target.id==='dD'&&isDate(e.target.
   $('#dayv').addEventListener('pointercancel',()=>sw=null);}
 // 과정 상태에 따른 현황표 표시: 운영 중은 그대로, 예정은 조금 흐리게(cs-p), 종료는 다른 모양(cs-e)
 const stCls=c=>({'st-p':' cs-p','st-e':' cs-e'})[status(c)[1]]||'';
+// 한 과정의 그날 표시 정보 (이름 표시, 시간, 말풍선)
+function dayInfo(e,on,narrow){
+  const c=e.c,d=e.d,last=e.r.days.length-1,st=e.i===0,en=e.i===last,chg=d.h!==+c.daily,dOn=d.on&&!on;
+  const mvd=MOVED.has(c.id),pv=e.r.days[e.i-1],nx=e.r.days[e.i+1],mIn=mvd&&!st&&pv&&pv.rm!==d.rm,mOut=mvd&&!en&&nx&&nx.rm!==d.rm;
+  // 나뉜 칸(narrow)은 폭이 좁아 현황표용 과정명만 씁니다. 개강·종료는 칸 위아래 굵은 선으로 보입니다
+  const coh=!c.cohort?'':' '+esc(c.cohort);
+  let nm=esc(c.short||c.name);if(!narrow){if(st)nm='▶ '+nm+coh;else if(mIn)nm='↪ '+nm+coh;else if(en)nm+=' 종료'}
+  const bd=S.view.cum?`${fh(d.cum)}/${fh(c.total)}`:fh(d.h);
+  let tip=`${c.name}${c.cohort?' '+c.cohort:''}${d.on?' · 비대면':' · 대면'}\n${e.i+1}일차 / ${last+1}일 · ${fh(d.h)}시간 (누적 ${fh(d.cum)}/${fh(c.total)})\n${dot(toS(e.r.start))} ~ ${dot(toS(e.r.end))} (${stay(e.r)})\n상태: ${status(c)[0]}${d.ex?'\n휴일훈련 (주말·공휴일 수업)':''}`;
+  if(mvd)tip+=`\n강의장 변경: ${moveText(c,e.r)}${mIn?`\n${rname(pv.rm)}에서 옮겨 온 첫날`:''}${mOut?`\n다음 훈련일(${md(nx.n)})부터 ${rname(nx.rm)}`:''}\n마우스를 올리면 이어지는 강의장을 화살표로 보여 줍니다`;
+  return{c,d,st,en,chg,dOn,mIn,mOut,nx,nm,bd,tip};
+}
+// 현황표에서 한 과정이 차지한 칸들 (나뉜 칸이면 그 안의 과정 조각)
+const cellsOf=id=>$('#grid').querySelectorAll(`td[data-c="${id}"]:not(.k2),.sub[data-c="${id}"]`);
+const cidAt=(t,td)=>t?.closest?.('.sub[data-c]')?.dataset.c||td?.dataset.c||'';
 function cell(r,n,t0,o0){
   // '비대면 표시'를 끄면 강의장 열에서도 병행 과정의 비대면 수업일은 비워 둡니다
   const t=isT(r.id),on=isOn(r.id),base='rc'+(t?' tc':'')+(t0?' t0':'')+(o0?' o0':''),l0=OCC.get(r.id)?.get(n),l=l0&&!S.view.online?l0.filter(e=>!e.d.on):l0;
   if(l&&l.length){
     const face=l.filter(e=>!e.d.on);
     if(face.length>1){const nm=face.map(e=>lab(e.c)).join(' / ');return`<td class="${base} x" data-c="${face[0].c.id}" title="${esc('대면 과정 중복: '+nm)}"><div class="ci"><span class="nm">중복 · ${esc(face.map(e=>e.c.short||e.c.name).join(' / '))}</span></div></td>`}
-    const e=face[0]||l[0],rest=l.filter(x=>x!==e),c=e.c,d=e.d,last=e.r.days.length-1,st=e.i===0,en=e.i===last,chg=d.h!==+c.daily,dOn=d.on&&!on;
-    const mvd=MOVED.has(c.id),pv=e.r.days[e.i-1],nx=e.r.days[e.i+1],mIn=mvd&&!st&&pv&&pv.rm!==d.rm,mOut=mvd&&!en&&nx&&nx.rm!==d.rm;
-    let nm=esc(c.short||c.name);if(st)nm='▶ '+nm+(c.cohort?' '+esc(c.cohort):'');else if(mIn)nm='↪ '+nm+(c.cohort?' '+esc(c.cohort):'');else if(en)nm+=' 종료';
-    const bd=S.view.cum?`${fh(d.cum)}/${fh(c.total)}`:fh(d.h);
-    let tip=`${c.name}${c.cohort?' '+c.cohort:''}${d.on?' · 비대면':' · 대면'}\n${e.i+1}일차 / ${last+1}일 · ${fh(d.h)}시간 (누적 ${fh(d.cum)}/${fh(c.total)})\n${dot(toS(e.r.start))} ~ ${dot(toS(e.r.end))} (${stay(e.r)})\n상태: ${status(c)[0]}${d.ex?'\n휴일훈련 (주말·공휴일 수업)':''}`;
-    if(mvd)tip+=`\n강의장 변경: ${moveText(c,e.r)}${mIn?`\n${rname(pv.rm)}에서 옮겨 온 첫날`:''}${mOut?`\n다음 훈련일(${md(nx.n)})부터 ${rname(nx.rm)}`:''}\n마우스를 올리면 이어지는 강의장을 화살표로 보여 줍니다`;
-    for(const x of rest)tip+=`\n\n같은 날: ${lab(x.c)} · ${x.d.on?'비대면':'대면'} ${fh(x.d.h)}시간`;
-    const tags=(mOut?`<i class="tg tgm">→${esc(rname(nx.rm))}</i>`:'')+(dOn?'<i class="tg tgo">비대면</i>':'')+(d.ex?'<i class="tg">휴일훈련</i>':'')+rest.map(x=>`<i class="tg tgo" style="--c:${x.c.color}">+${esc(x.c.short||x.c.name)}${x.d.on&&!on?' 비대면':''}</i>`).join('');
-    return`<td class="${base} k${stCls(c)}${dOn?' onl':''}${st?' st':''}${en?' en':''}${mIn?' mvin':''}${mOut?' mvout':''}" style="--c:${c.color}" data-c="${c.id}" title="${esc(tip)}"><div class="ci"><span class="nm">${nm}</span>${tags}<span class="hb${chg?' chg':''}">${bd}</span></div></td>`;
+    // 같은 날 같은 강의장에 겹쳐도 되는 과정(대면+비대면, 비대면+비대면)은 칸을 나눠 나란히 보여 줍니다
+    // 먼저 시작한 과정이 왼쪽, 나중에 시작한 과정이 오른쪽 (현황표용 과정명 · 그날 훈련시간)
+    if(l.length>1){
+      const es=[...l].sort((a,b)=>a.r.start-b.r.start||(a.c.id<b.c.id?-1:1)),shown=es.slice(0,3),more=es.length-shown.length;
+      const subs=shown.map(e=>{const x=dayInfo(e,on,true);
+        return`<div class="sub${stCls(x.c)}${x.dOn?' onl':''}${x.st?' st':''}${x.en?' en':''}" style="--c:${x.c.color}" data-c="${x.c.id}" title="${esc(x.tip+(es.length>1?`\n\n같은 날 이 강의장: ${es.filter(y=>y!==e).map(y=>`${lab(y.c)} (${y.d.on?'비대면':'대면'} ${fh(y.d.h)}시간)`).join(', ')}`:''))}"><span class="nm">${x.nm}</span>${x.dOn?'<i class="ob">비</i>':''}${x.d.ex?'<i class="ob">휴</i>':''}<span class="hb${x.chg?' chg':''}">${x.bd}</span></div>`}).join('');
+      return`<td class="${base} k2" data-c="${es[0].c.id}"><div class="ci2">${subs}${more?`<span class="more" title="${esc(es.slice(3).map(y=>lab(y.c)).join(', '))}">+${more}</span>`:''}</div></td>`;
+    }
+    const e=l[0],x=dayInfo(e,on,false),c=x.c,d=x.d;
+    const tags=(x.mOut?`<i class="tg tgm">→${esc(rname(x.nx.rm))}</i>`:'')+(x.dOn?'<i class="tg tgo">비대면</i>':'')+(d.ex?'<i class="tg">휴일훈련</i>':'');
+    return`<td class="${base} k${stCls(c)}${x.dOn?' onl':''}${x.st?' st':''}${x.en?' en':''}${x.mIn?' mvin':''}${x.mOut?' mvout':''}" style="--c:${c.color}" data-c="${c.id}" title="${esc(x.tip)}"><div class="ci"><span class="nm">${x.nm}</span>${tags}<span class="hb${x.chg?' chg':''}">${x.bd}</span></div></td>`;
   }
   const o=OFF.get(r.id)?.get(n);
   if(o&&o.length){const c=o[0],m=c.offs.find(x=>x.d===toS(n))?.m||'';return`<td class="${base} off${stCls(c)}" style="--c:${c.color}" data-c="${c.id}" title="${esc(lab(c)+' 휴강'+(m?' · '+m:''))}"><div class="ci"><span class="nm">휴강 · ${esc(m||c.short||c.name)}</span></div></td>`}
@@ -387,7 +404,7 @@ function hcell(r,n,t0,o0){
 const PAD={s1:13,s2:14};
 function colRules(){
   const W=S.view.colW||{},keys=['s0','s1','s2',...curCols.map(c=>c.id)];let css='';
-  keys.forEach((k,i)=>{const w=HIDC.has(k)?58:W[k];if(!w)return;const sel=`.g tr:not(.mo)>:nth-child(${i+1})`;css+=`${sel}{width:${w}px;min-width:${w}px;max-width:${w}px}${sel}>div{max-width:${Math.max(4,w-(PAD[k]||17))}px}`});
+  keys.forEach((k,i)=>{const w=HIDC.has(k)?58:W[k];if(!w)return;const sel=`.g tr:not(.mo)>:nth-child(${i+1})`;css+=`${sel}{width:${w}px;min-width:${w}px;max-width:${w}px}${sel}>div{max-width:${Math.max(4,w-(PAD[k]||17))}px}${sel}.k2>div{max-width:none}${sel} .sub{min-width:0}`});
   $('#cw').textContent=css;
 }
 function updSticky(){const g=$('#grid'),th=g.querySelectorAll('thead th');if(th.length<2)return;g.style.setProperty('--l1',th[0].offsetWidth+'px');g.style.setProperty('--l2',(th[0].offsetWidth+th[1].offsetWidth)+'px')}
@@ -418,10 +435,10 @@ function renderGrid(){
 }
 // 강의장 변경 과정에 마우스를 올리면 그 과정만 또렷하게 두고, 강의장이 바뀌는 곳을 점선 화살표로 잇습니다
 let FLOW=null;
-function flowOff(){if(FLOW==null)return;FLOW=null;const g=$('#grid');g.classList.remove('flowing');g.querySelectorAll('td.lk').forEach(t=>t.classList.remove('lk'));const f=$('#flow');if(f)f.innerHTML=''}
+function flowOff(){if(FLOW==null)return;FLOW=null;const g=$('#grid');g.classList.remove('flowing');g.querySelectorAll('.lk').forEach(t=>t.classList.remove('lk'));const f=$('#flow');if(f)f.innerHTML=''}
 function flowOn(id){
   if(FLOW===id)return;flowOff();const r=SCH.get(id);if(!r)return;FLOW=id;
-  const g=$('#grid'),gw=$('#gw');g.classList.add('flowing');g.querySelectorAll(`td[data-c="${id}"]`).forEach(t=>t.classList.add('lk'));
+  const g=$('#grid'),gw=$('#gw');g.classList.add('flowing');cellsOf(id).forEach(t=>t.classList.add('lk'));
   let f=$('#flow');if(!f){f=document.createElementNS('http://www.w3.org/2000/svg','svg');f.id='flow';f.setAttribute('aria-hidden','true');gw.appendChild(f)}
   f.setAttribute('width',g.offsetWidth);f.setAttribute('height',g.offsetHeight);
   const col=new Map(curCols.map((x,i)=>[x.id,i+3])),at=(n,rid)=>{const tr=g.querySelector(`tbody tr[data-n="${n}"]`),k=col.get(rid);return tr&&k!=null?tr.children[k]:null};
@@ -1287,7 +1304,7 @@ const gwRO=new ResizeObserver(()=>{if(tab==='board'){const n=topN;cacheRows();if
 document.fonts?.ready?.then(()=>{if(tab==='board'){cacheRows();if(!userMoved)scrollToN(topN)}});
 $('#grid').addEventListener('mouseover',e=>{const tr=e.target.closest('tbody tr[data-n]');if(tr===hovTr)return;hovTr?.classList.remove('hov');hovTr=tr;tr?.classList.add('hov')});
 $('#grid').addEventListener('mouseleave',()=>{hovTr?.classList.remove('hov');hovTr=null;flowOff()});
-$('#grid').addEventListener('mouseover',e=>{if(BD?.on)return;const td=e.target.closest('td[data-c]'),id=td?.dataset.c;if(id&&MOVED.has(id))flowOn(id);else if(FLOW!=null&&id!==FLOW)flowOff()});
+$('#grid').addEventListener('mouseover',e=>{if(BD?.on)return;const td=e.target.closest('td[data-c]'),id=td?cidAt(e.target,td):'';if(id&&MOVED.has(id))flowOn(id);else if(FLOW!=null&&id!==FLOW)flowOff()});
 $('#bNew').onclick=$('#cNew').onclick=()=>openEditor();
 $('#bNewM').onclick=()=>S.view.mb==='grid'?openEditor():openEditor(null,{start:toS(curDay())});
 $$('input[name=mb]').forEach(x=>x.onchange=()=>setView('mb',x.value));
@@ -1313,7 +1330,7 @@ $('#grid').onclick=e=>{
   if(justRZ||BDskip||e.target.closest('.rz'))return;
   const hx=e.target.closest('[data-hx]');if(hx)return toggleRoom(hx.dataset.hx);
   const td=e.target.closest('td');
-  if(td&&td.dataset.c)return openEditor(td.dataset.c);
+  if(td&&td.dataset.c)return openEditor(cidAt(e.target,td));
   if(td&&td.dataset.r)return openEditor(null,isOn(td.dataset.r)?{mode:'online',start:toS(+td.dataset.n)}:{room:td.dataset.r,start:toS(+td.dataset.n)});
   const th=e.target.closest('th[data-h]');if(th)location.hash=isT(th.dataset.h)?'#draft':isOn(th.dataset.h)?'#courses':'#rooms';
 };
@@ -1377,13 +1394,13 @@ function bdTick(){
 }
 function bdStart(){
   BD.on=true;flowOff();hovTr?.classList.remove('hov');hovTr=null;getSelection()?.removeAllRanges();
-  document.body.classList.add('bdrag');const g=$('#grid');g.classList.add('bdrag');g.querySelectorAll(`td[data-c="${BD.c.id}"]`).forEach(t=>t.classList.add('dsrc'));
+  document.body.classList.add('bdrag');const g=$('#grid');g.classList.add('bdrag');cellsOf(BD.c.id).forEach(t=>t.classList.add('dsrc'));
   if(!$('#bdtip')){const t=document.createElement('div');t.id='bdtip';t.hidden=true;t.setAttribute('role','status');document.body.appendChild(t)}
   BD.raf=requestAnimationFrame(bdTick);
 }
 function bdEnd(){
   const b=BD;BD=null;if(!b)return null;cancelAnimationFrame(b.raf);
-  if(b.on){document.body.classList.remove('bdrag');const g=$('#grid');g.classList.remove('bdrag');g.querySelectorAll('td.dsrc,td.dpk,td.dpx').forEach(t=>t.classList.remove('dsrc','dpk','dpx'));const t=$('#bdtip');if(t)t.hidden=true;
+  if(b.on){document.body.classList.remove('bdrag');const g=$('#grid');g.classList.remove('bdrag');g.querySelectorAll('.dsrc,td.dpk,td.dpx').forEach(t=>t.classList.remove('dsrc','dpk','dpx'));const t=$('#bdtip');if(t)t.hidden=true;
     BDskip=true;setTimeout(()=>BDskip=false,0)}
   return b;
 }
@@ -1410,28 +1427,39 @@ function pushPlan(c2,r2){
   for(const m of moves){const rr=calc(m.c,m.a1);for(const d of rr.days){if(d.on||rooms.has(d.rm))continue;const l=OCC.get(d.rm)?.get(d.n);if(l&&l.some(e=>!moved.has(e.c.id)&&!e.d.on))return{ok:false,why:`‘${lab(m.c)}’ 과정이 ${rname(d.rm)}에서 다른 과정과 겹치게 되어 자동으로 밀 수 없습니다`}}}
   return{ok:true,moves};
 }
-// 놓을(붙여넣을) 자리에 다른 대면 과정이 있을 때: 덮어쓰기 · 뒤로 밀기 · 취소
+// 비대면 변경: 옮기는(붙여넣는) 과정의 겹치는 날을 비대면 수업일로 바꿔 같은 강의장을 함께 쓰게 합니다
+function onlinePlan(c2,cl){
+  const ns=[...new Set(cl.map(x=>x.n))].sort((a,b)=>a-b),ovs=c2.ovs.map(o=>({...o}));
+  for(const n of ns){const ds=toS(n),o=ovs.find(x=>x.d===ds);if(o)o.mode='online';else ovs.push({d:ds,h:null,mode:'online',m:'강의장 겹침 → 비대면'})}
+  ovs.sort((p,q)=>p.d<q.d?-1:1);
+  const c3={...c2,ovs},r3=calc(c3),left=r3&&c3.room&&!isT(c3.room)?clash(c3.room,r3,c3.id):[];
+  return r3&&!left.length?{ok:true,ovs,ns}:{ok:false,ns,why:left.length?'비대면으로 바꿔도 겹치는 날이 남습니다':'일정을 다시 만들 수 없습니다'};
+}
+const nsText=ns=>ns.length<=6?ns.map(md).join(', '):`${md(ns[0])}~${md(ns[ns.length-1])} 중 ${ns.length}일`;
+// 놓을(붙여넣을) 자리에 다른 대면 과정이 있을 때: 덮어쓰기 · 비대면 변경 · 뒤로 밀기 · 취소
 async function askOverlap(c2,r2,cl,title,verb){
-  const where=bdWhere(c2,r2),ids=[...new Set(cl.flatMap(x=>x.cs.map(y=>y.id)))],cs=ids.map(id=>S.courses.find(x=>x.id===id)).filter(Boolean),pl=pushPlan(c2,r2);
+  const where=bdWhere(c2,r2),ids=[...new Set(cl.flatMap(x=>x.cs.map(y=>y.id)))],cs=ids.map(id=>S.courses.find(x=>x.id===id)).filter(Boolean),pl=pushPlan(c2,r2),op=c2.mode!=='online'?onlinePlan(c2,cl):{ok:false,ns:[],why:''};
   const per=x=>{const r=SCH.get(x.id);return r?` (${md(r.start)}~${md(r.end)})`:''};
   const v=await ask(title,
     `<p><b>${esc(eul(lab(c2)))}</b> ${esc(where)} ${esc(ymdw(toS(r2.start)))}~${md(r2.end)}에 ${verb} 아래 과정과 ${cl.length}일 겹칩니다.</p>
     <ul>${cs.map(x=>`<li>${esc(lab(x))}${per(x)}</li>`).join('')}</ul>
     <p><b>덮어쓰기</b>: 겹치는 과정 ${cs.length}개를 삭제하고 이 자리에 놓습니다.</p>
+    ${op.ok?`<p><b>비대면 변경</b>: 겹치는 ${op.ns.length}일(${esc(nsText(op.ns))}) 동안 ‘${esc(lab(c2))}’ 과정을 비대면으로 바꿔 이 자리에 놓습니다. 원래 있던 과정은 그대로 둡니다.</p>`:op.why?`<p class="muted">비대면 변경은 쓸 수 없습니다: ${esc(op.why)}</p>`:''}
     ${pl.ok?`<p><b>뒤로 밀기</b>: 겹치는 과정을 ‘${esc(lab(c2))}’ 과정이 끝난 다음으로 옮기고, 그 뒤 과정도 겹치면 차례로 밉니다.</p><ul>${pl.moves.map(m=>`<li>${esc(lab(m.c))}: ${md(m.a0)} → <b>${md(m.a1)}</b> 시작 (${md(m.b1)} 종료)</li>`).join('')}</ul>`:`<p class="muted">뒤로 밀기는 쓸 수 없습니다: ${esc(pl.why)}</p>`}
     <p class="muted">어느 쪽이든 되돌리기로 원래대로 돌릴 수 있습니다.</p>`,
-    [{t:'취소',v:null},{t:'덮어쓰기',v:'over',d:1},...(pl.ok?[{t:'뒤로 밀기',v:'push',p:1}]:[])]);
-  return{v,ids,cs,pl};
+    [{t:'취소',v:null},{t:'덮어쓰기',v:'over',d:1},...(op.ok?[{t:'비대면 변경',v:'online'}]:[]),...(pl.ok?[{t:'뒤로 밀기',v:'push',p:1}]:[])]);
+  return{v,ids,cs,pl,op};
 }
 const pushApply=pl=>{for(const m of pl.moves){const t=S.courses.find(x=>x.id===m.c.id);if(t)t.start=toS(m.a1)}};
 async function bdDrop(b){
   const p=b.p;if(!p||p.same)return;
   if(p.bad)return toast(p.bad);
   const c=b.c,c2=p.c2,r2=p.r2,where=bdWhere(c2,r2),msg=`${lab(c)} → ${where} ${md(r2.start)} 시작`;
-  const apply=(extra,tail='')=>commit(()=>{const t=S.courses.find(x=>x.id===c.id);if(!t)return;t.room=c2.room;t.start=c2.start;t.mvs=c2.mvs;extra?.()},msg+tail);
+  const apply=(extra,tail='')=>commit(()=>{const t=S.courses.find(x=>x.id===c.id);if(!t)return;t.room=c2.room;t.start=c2.start;t.mvs=c2.mvs;extra?.(t)},msg+tail);
   if(!p.cl.length)return apply();
-  const{v,ids,cs,pl}=await askOverlap(c2,r2,p.cl,'옮길 자리에 다른 과정이 있습니다','놓으면');
+  const{v,ids,cs,pl,op}=await askOverlap(c2,r2,p.cl,'옮길 자리에 다른 과정이 있습니다','놓으면');
   if(v==='over')apply(()=>{S.courses=S.courses.filter(x=>!ids.includes(x.id))},` · 겹친 ${cs.length}개 과정 삭제`);
+  else if(v==='online')apply(t=>{t.ovs=op.ovs},` · 겹치는 ${op.ns.length}일 비대면으로 변경`);
   else if(v==='push')apply(()=>pushApply(pl),` · ${pl.moves.length}개 과정 뒤로 밀기`);
 }
 
@@ -1442,7 +1470,7 @@ async function bdDrop(b){
 // 겹치지 않는 날짜의 것은 지웁니다. 단 비대면 지정은 같은 ‘몇째 수업일’로 옮겨 유지합니다.
 // 강의장 변경은 같은 강의장에 붙여넣을 때 겹치는 기간의 것만 둡니다.
 let CLIP=null,CTX=null;
-function markClip(){const g=$('#grid');if(!g)return;g.querySelectorAll('td.clip').forEach(t=>t.classList.remove('clip'));if(CLIP)g.querySelectorAll(`td[data-c="${CLIP}"]`).forEach(t=>t.classList.add('clip'))}
+function markClip(){const g=$('#grid');if(!g)return;g.querySelectorAll('.clip').forEach(t=>t.classList.remove('clip'));if(CLIP)cellsOf(CLIP).forEach(t=>t.classList.add('clip'))}
 function pastePlan(src,colId,n){
   const on=isOn(colId);
   const c2={...dupOf(src),color:src.color,hidden:false,mode:on?'online':'face',room:on?'':colId,start:toS(n)};
@@ -1482,8 +1510,9 @@ async function pasteAt(src,colId,n){
   const msg=`붙여넣었습니다 · ${lab(c2)} → ${p.where} ${md(r2.start)} 시작${opt}`;
   const add=(extra,tail='')=>commit(()=>{S.courses.push(JSON.parse(JSON.stringify(c2)));extra?.()},msg+tail);
   if(!p.cl.length)return add();
-  const{v,ids,cs,pl}=await askOverlap(c2,r2,p.cl,'붙여넣을 자리에 다른 과정이 있습니다','붙여넣으면');
+  const{v,ids,cs,pl,op}=await askOverlap(c2,r2,p.cl,'붙여넣을 자리에 다른 과정이 있습니다','붙여넣으면');
   if(v==='over')add(()=>{S.courses=S.courses.filter(x=>!ids.includes(x.id))},` · 겹친 ${cs.length}개 과정 삭제`);
+  else if(v==='online'){c2.ovs=op.ovs;add(null,` · 겹치는 ${op.ns.length}일 비대면으로 변경`)}
   else if(v==='push')add(()=>pushApply(pl),` · ${pl.moves.length}개 과정 뒤로 밀기`);
 }
 const ICO={copy:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
@@ -1514,7 +1543,7 @@ $('#grid').addEventListener('contextmenu',e=>{
   const td=e.target.closest('tbody td'),tr=td?.closest('tr[data-n]');if(!tr||td.cellIndex<3)return;
   const col=curCols[td.cellIndex-3];if(!col||HIDC.has(col.id))return;
   e.preventDefault();
-  const n=+tr.dataset.n,c=td.dataset.c?S.courses.find(x=>x.id===td.dataset.c):null;
+  const n=+tr.dataset.n,cid=cidAt(e.target,td),c=cid?S.courses.find(x=>x.id===cid):null;
   let src=CLIP?S.courses.find(x=>x.id===CLIP):null;if(CLIP&&!src){CLIP=null;markClip()}
   const r=c&&SCH.get(c.id),p=src?pastePlan(src,col.id,n):null;
   const head=`<b>${esc(col.name)} · ${esc(ymdw(toS(n)))}</b>${c?`<span><i class="sw" style="--c:${c.color}"></i>${esc(lab(c))}${r?` · ${md(r.start)}~${md(r.end)} · ${stay(r)}`:''}</span>`:''}`;
@@ -1533,7 +1562,7 @@ $('#grid').addEventListener('contextmenu',e=>{
 $('#grid').addEventListener('pointerdown',e=>{
   if(e.button!==0||e.pointerType==='touch'||e.target.closest('.rz'))return;
   const td=e.target.closest('tbody td[data-c]'),tr=td?.closest('tr[data-n]');if(!tr||td.cellIndex<3)return;
-  const c=S.courses.find(x=>x.id===td.dataset.c),col=curCols[td.cellIndex-3];if(!c||!col||!isDate(c.start))return;
+  const c=S.courses.find(x=>x.id===cidAt(e.target,td)),col=curCols[td.cellIndex-3];if(!c||!col||!isDate(c.start))return;
   BD={c,n0:+tr.dataset.n,g0:col.id,n1:+tr.dataset.n,col1:col.id,x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,on:false};
 });
 addEventListener('pointermove',e=>{
