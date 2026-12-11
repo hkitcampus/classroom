@@ -1519,7 +1519,8 @@ const ICO={copy:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="tr
   paste:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11h6M9 15h4"/></svg>',
   edit:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
   add:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
-  x:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'};
+  x:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  del:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>'};
 // 툴박스: 마우스 커서 위치가 툴박스의 왼쪽 위가 되게 엽니다 (화면 끝에 걸리면 보이는 만큼만 안쪽으로 당깁니다)
 function showCtx(x,y,head,items){
   let m=$('#ctx');
@@ -1528,7 +1529,7 @@ function showCtx(x,y,head,items){
     m.addEventListener('contextmenu',e=>e.preventDefault());
     m.addEventListener('keydown',e=>{if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;e.preventDefault();const bs=[...m.querySelectorAll('button:not([disabled])')],i=bs.indexOf(document.activeElement);bs[(i+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length]?.focus()})}
   CTX=items;
-  m.innerHTML=(head?`<div class="cxh">${head}</div>`:'')+items.map((it,i)=>it.sep?'<hr>':`<button type="button" role="menuitem" data-i="${i}"${it.dis?' disabled':''}${it.p?' class="pri"':''}>${it.ic?ICO[it.ic]:'<i></i>'}<span class="ct"><span>${it.t}</span>${it.s?`<small>${it.s}</small>`:''}</span></button>`).join('');
+  m.innerHTML=(head?`<div class="cxh">${head}</div>`:'')+items.map((it,i)=>it.sep?'<hr>':`<button type="button" role="menuitem" data-i="${i}"${it.dis?' disabled':''}${it.p?' class="pri"':it.d?' class="dng"':''}>${it.ic?ICO[it.ic]:'<i></i>'}<span class="ct"><span>${it.t}</span>${it.s?`<small>${it.s}</small>`:''}</span></button>`).join('');
   m.hidden=false;const w=m.offsetWidth,h=m.offsetHeight;
   m.style.left=Math.max(4,Math.min(x,innerWidth-w-4))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-h-4))+'px';
   m.querySelector('button:not([disabled])')?.focus({preventScroll:true});
@@ -1556,6 +1557,8 @@ $('#grid').addEventListener('contextmenu',e=>{
     c?{ic:'edit',t:'배정 수정',f:()=>openEditor(c.id)}:{ic:'add',t:'여기에 새 과정 배정',f:()=>openEditor(null,isOn(col.id)?{mode:'online',start:toS(n)}:{room:col.id,start:toS(n)})}
   ];
   if(src)items.push({ic:'x',t:'복사 취소',s:`복사한 과정: ${esc(lab(src))}`,f:()=>{CLIP=null;markClip();toast('복사를 취소했습니다')}});
+  // 삭제: 마우스를 올린 과정을 지웁니다 (확인 창을 거치고, 되돌리기로 복구 가능)
+  if(c)items.push({sep:1},{ic:'del',t:'삭제',s:`${esc(lab(c))} 과정 전체`,d:1,f:()=>delCourse(c.id).then(ok=>{if(ok&&CLIP===c.id){CLIP=null;markClip()}})});
   showCtx(e.clientX,e.clientY,head,items);
 
 });
