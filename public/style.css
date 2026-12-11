@@ -262,6 +262,8 @@ body.bdrag,body.bdrag *{cursor:grabbing!important;user-select:none}
 #ctx button{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:7px 10px;color:inherit;font:inherit;cursor:pointer}
 #ctx button>svg,#ctx button>i{flex:none;width:16px;height:16px;margin-top:2px;color:var(--mut)}
 #ctx button.pri>svg{color:var(--pri)}
+#ctx button.dng,#ctx button.dng>svg{color:var(--red)}
+#ctx button.dng small{color:var(--mut)}
 #ctx .ct{display:flex;flex-direction:column;min-width:0}
 #ctx .cxh .sw{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:6px;vertical-align:1px}
 #ctx button:hover:not([disabled]),#ctx button:focus-visible{background:var(--soft);outline:none}
