@@ -102,7 +102,7 @@ function norm(o){
   hydrate(s);
   if(!/^\d{4}-\d{2}$/.test(s.view.from))s.view.from=todayS.slice(0,7);
   s.view.colW=Object.fromEntries(Object.entries(s.view.colW&&typeof s.view.colW==='object'?s.view.colW:{}).filter(([k,v])=>/^(s[012]|[RT][0-9A-Za-z_-]{1,39}|ON\d{1,3})$/.test(k)&&+v>=16&&+v<=800).map(([k,v])=>[k,Math.round(+v)]));
-  s.view.unused=!!s.view.unused;s.view.hidR=Array.isArray(s.view.hidR)?[...new Set(s.view.hidR.filter(x=>typeof x==='string'&&/^[RT][0-9A-Za-z_-]{1,39}$/.test(x)))].slice(0,300):[];s.view.mb=s.view.mb==='grid'?'grid':'day';s.view.online=s.view.online!==false;s.view.desk=!!s.view.desk;
+  s.view.unused=!!s.view.unused;s.view.tlHid=Array.isArray(s.view.tlHid)?[...new Set(s.view.tlHid.filter(x=>typeof x==='string'&&/^(?:[RT][0-9A-Za-z_-]{1,39}|ON\d{1,3})$/.test(x)))].slice(0,300):[];if(!['d','w','m','q','h','y'].includes(s.view.tlz))delete s.view.tlz;s.view.hidR=Array.isArray(s.view.hidR)?[...new Set(s.view.hidR.filter(x=>typeof x==='string'&&/^[RT][0-9A-Za-z_-]{1,39}$/.test(x)))].slice(0,300):[];s.view.mb=s.view.mb==='grid'?'grid':'day';s.view.online=s.view.online!==false;s.view.desk=!!s.view.desk;
   s.view.theme=OLD_THEMES[s.view.theme]||s.view.theme;s.view.theme=THEMES[s.view.theme]?s.view.theme:'';
   {const cs=s.view.csort;s.view.csort=cs&&(SORTS[cs.k]||cs.k==='manual')?{k:cs.k,d:cs.d===-1?-1:1}:{k:'start',d:1}}
   {const ps=s.view.psort;s.view.psort=ps&&(PSORTS[ps.k]||ps.k==='manual')?{k:ps.k,d:ps.d===-1?-1:1}:{k:'manual',d:1}}
@@ -869,7 +869,8 @@ function openEditor(id,preset,copy){
     <fieldset class="stf"><legend>강사·멘토 <small>날짜별 투입</small></legend>
       <ul class="xl" id="s-list"></ul>
       <div class="add sadd"><select id="s-role" aria-label="구분"><option value="t">강사</option><option value="m">멘토</option></select><select id="s-p" class="grow" aria-label="이름"></select><input type="date" id="s-from" aria-label="투입 시작일"><span>~</span><input type="date" id="s-to" aria-label="투입 종료일(선택)"><span class="u"><input type="number" id="s-h" min="0.5" max="24" step="0.5" inputmode="decimal" placeholder="전체" aria-label="하루 투입시간(비우면 그날 훈련시간 전체)"><i>시간</i></span><button type="button" class="btn sm" id="s-add">추가</button><button type="button" class="btn sm" id="s-cancel" hidden>취소</button></div>
-      <div class="srow"><button type="button" class="btn sm" id="s-newp">+ 강사 등록</button><button type="button" class="btn sm" id="s-csv">CSV 가져오기</button><button type="button" class="lnk" id="s-sample">예시 CSV</button><input type="file" id="s-file" accept=".csv,text/csv" hidden></div>
+      <div class="srow"><button type="button" class="btn sm" id="s-newp">+ 강사 등록</button><button type="button" class="btn sm dlb" id="s-sample" title="강사멘토배정_예시.csv · 이 과정 날짜로 채운 예시"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>예시 CSV 내려받기</button><button type="button" class="btn sm" id="s-csv">CSV 가져오기</button><input type="file" id="s-file" accept=".csv,text/csv" hidden></div>
+      <p class="hint csvh">여러 명을 한 번에 배정하려면 <b>예시 CSV 내려받기</b>로 받은 <code>강사멘토배정_예시.csv</code>(이 과정 날짜로 채워짐)에 같은 형식으로 채워 <b>CSV 가져오기</b>를 누르세요. 열: 구분(강사/멘토), 이름, 시작일, 종료일, 투입시간 — 종료일을 비우면 하루, 시간을 비우면 그날 훈련시간 전체입니다.</p>
       <div id="s-sum"></div>
       <p class="hint">하루 또는 기간으로 넣으면 그 안의 과정 훈련일에만 들어갑니다. 시간을 비우면 그날 훈련시간 전체로 계산합니다. 강사 시간 합은 그날 훈련시간을, 멘토는 1인당 그날 훈련시간을 넘을 수 없고, 한 사람은 여러 과정을 합쳐 하루 ${PMAX}시간까지 투입할 수 있습니다.</p>
     </fieldset>
@@ -1459,7 +1460,7 @@ const csvDate=v=>{const m=String(v||'').trim().match(/^(\d{4})[-./](\d{1,2})[-./
 async function readCSVFile(inp){const f=inp.files?.[0];inp.value='';if(!f)return null;if(f.size>2e6){toast('파일이 너무 큽니다 (2MB 이하)');return null}return parseCSV(decodeCSV(await f.arrayBuffer()))}
 // 예시 CSV 내려받기 (Excel에서 한글이 깨지지 않도록 BOM 포함)
 async function dlText(name,text){
-  const data='﻿'+text;
+  const data='﻿'+text.replace(/\r?\n/g,'\r\n'); // 엑셀이 한글·줄바꿈을 바로 읽도록 BOM + CRLF
   if(DL){try{await DL.save({filename:name,data});toast('파일을 저장했습니다')}catch(e){if(e?.code!=='declined')toast('저장하지 못했습니다')}return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
 }
@@ -1505,7 +1506,7 @@ function renderTeachers(){
   $('#ttb').innerHTML=rows.length?rows.map(x=>{const u=instUse(x.id),hrs=u.reduce((t,o)=>t+o.sum.reduce((a,s)=>a+s.h,0),0);
     return`<tr data-i="${x.id}"><td><b>${esc(x.name)}</b></td><td>${esc(x.job)||'—'}</td><td>${esc(x.org)||'—'}</td><td>${esc(x.title)||'—'}</td>
     <td class="use">${u.length?`<div class="uses">${u.map(o=>`<button type="button" class="use1${o.c.hidden?' hid':''}" data-uc="${o.c.id}" style="--c:${o.c.color}"><span class="cd"></span><b>${esc(lab(o.c))}</b><small>${o.sum.length?o.sum.map(s=>`${ROLE[s.r]} ${fh(s.h)}시간`).join(' · ')+` · ${md(Math.min(...o.sum.map(s=>s.from)))}~${md(Math.max(...o.sum.map(s=>s.to)))}`:'기간 밖'}${o.c.hidden?' · 숨김':''}</small></button>`).join('')}</div><small class="muted">${u.length}개 과정 · 합계 ${fh(hrs)}시간</small>`:'<span class="muted">투입 없음</span>'}</td>
-    <td class="act nw"><button type="button" class="btn sm" data-ie>수정</button> <button type="button" class="btn sm dng" data-id>삭제</button></td></tr>`}).join(''):`<tr><td colspan="6" class="emp">${S.inst.length?'검색 결과가 없습니다.':'등록된 강사가 없습니다. ‘+ 강사 등록’이나 ‘CSV로 등록’으로 추가하세요.'}</td></tr>`;
+    <td class="act nw"><button type="button" class="btn sm" data-ie>수정</button> <button type="button" class="btn sm dng" data-id>삭제</button></td></tr>`}).join(''):`<tr><td colspan="6" class="emp">${S.inst.length?'검색 결과가 없습니다.':'등록된 강사가 없습니다. ‘+ 강사 등록’으로 한 명씩 넣거나, <button type="button" class="lnk" data-tsample>예시 CSV 내려받기</button>로 받은 파일을 채워 ‘CSV로 등록’하세요.'}</td></tr>`;
   $('#tcount').textContent=`${rows.length}명 / 전체 ${S.inst.length}명`;
   $('#tsel').value=k;
 }
@@ -1554,17 +1555,28 @@ async function instCSV(inp){
 
 /* ---------- 타임라인: 강의장을 행, 날짜를 가로로 ---------- */
 // 일·주·월·년 단위(하루 폭), 좌우 스크롤로 전체 과정 확인, 막대를 끌어 다른 강의장·날짜로 옮기기, 클릭하면 배정 수정
-const TLZ={d:{px:44,t:'일'},w:{px:14,t:'주'},m:{px:4,t:'월'},y:{px:2,t:'년'}},TLW=150,TLB=30;
-let TL=null,TLD=null,tlLeftN=null,tlSkip=false;
+const TLZ={d:{px:44,t:'일'},w:{px:14,t:'주'},m:{px:4,t:'월'},q:{px:2.5,t:'분기'},h:{px:1.6,t:'반기'},y:{px:1,t:'년'}},TLZO=Object.keys(TLZ),TLW=150,TLB=30;
+// 머리글 [위 줄, 아래 줄]: m 월 · y 연 · q 분기 · h 반기 · d 일 · w 주
+const TLHD={d:['m','d'],w:['m','w'],m:['y','m'],q:['y','q'],h:['y','h'],y:['y','m']};
+let TL=null,TLD=null,TLP=null,tlLeftN=null,tlSkip=false;
+// 타임라인의 강의장 감추기는 현황표(hidR)와 따로 tlHid에 둡니다
 function tlRows(){
-  const hr=new Set(S.view.hidR),rows=S.rooms.filter(r=>!hr.has(r.id)).map(r=>({col:r,kind:'room'}));
+  const hr=new Set(S.view.tlHid||[]),rows=S.rooms.map(r=>({col:r,kind:'room'}));
   if(S.view.online!==false)rows.push(...(LANES.length?LANES:[{id:'ON1',name:'비대면'}]).map(l=>({col:l,kind:'on'})));
-  if(S.view.temp)rows.push(...S.temps.filter(t=>!hr.has(t.id)).map(t=>({col:t,kind:'temp'})));
+  if(S.view.temp)rows.push(...S.temps.map(t=>({col:t,kind:'temp'})));
+  for(const o of rows)o.off=hr.has(o.col.id);
   return rows;
+}
+const tlSw=(id,name,off)=>`<button type="button" class="hx" data-tlhx="${id}" role="switch" aria-checked="${off?'false':'true'}" aria-label="${esc(name)} 타임라인에 보이기" title="${off?'타임라인에 다시 보기':'타임라인에서 감추기 (현황표와 따로)'}"><i></i></button>`;
+function toggleTlRoom(id){
+  const hr=new Set(S.view.tlHid||[]),off=!hr.has(id);if(off)hr.add(id);else hr.delete(id);
+  S.view.tlHid=[...hr];save();renderTimeline();
+  const nm=tlRows().find(o=>o.col.id===id)?.col.name||id;
+  toast(off?`${nm} · 타임라인에서 감췄습니다 (강의장 현황표는 그대로)`:`${nm} · 타임라인에 다시 보입니다`);
 }
 // 한 줄(강의장)에 놓인 과정 구간: 그 강의장에서 이어지는 훈련일끼리 하나의 막대
 function tlSegs(rid){
-  const m=OCC.get(rid);if(!m)return[];
+  const m=OCC.get(rid);if(!m)return{segs:[],lanes:1};
   const by=new Map(),bad=new Set();
   for(const[,l]of m){const face=l.filter(e=>!e.d.on);if(face.length>1&&!isT(rid))face.forEach(e=>bad.add(e.c.id+'|'+e.d.n));for(const e of l){let a=by.get(e.c.id);if(!a)by.set(e.c.id,a=[]);a.push(e)}}
   const segs=[];
@@ -1586,6 +1598,7 @@ function tlRange(){
 }
 function renderTimeline(){
   const z=TLZ[S.view.tlz]?S.view.tlz:'w',px=TLZ[z].px,wrap=$('#tlw');let[a,b]=tlRange();
+  wrap.dataset.z=z;
   // 화면보다 짧으면 오른쪽을 채울 만큼 늘립니다
   $$('#p-timeline input[name=tlz]').forEach(x=>{x.checked=x.value===z});
   if(TL&&wrap.clientWidth)tlLeftN=TL.a+(wrap.scrollLeft)/TL.px;
@@ -1594,39 +1607,48 @@ function renderTimeline(){
   if(tlLeftN!=null){a=Math.min(a,Math.floor(tlLeftN));b=Math.max(b,Math.ceil(tlLeftN)+vw)}
   b=Math.max(b,a+vw);const W=Math.round((b-a+1)*px);
   const today=toN(todayS),X=n=>Math.round((n-a)*px);
-  // 머리글: 위 줄(월 또는 연), 아래 줄(일·주·월)
+  // 머리글: 위 줄(월 또는 연), 아래 줄(일·주·월·분기·반기)
   let top='',bot='',bg='';
-  const months=[];for(let ym=toS(a).slice(0,7);toN(ym+'-01')<=b;ym=addM(ym,1))months.push(ym);
-  if(z==='y'||z==='m'){
-    const years=[...new Set(months.map(m=>m.slice(0,4)))];
-    for(const y of years){const s=Math.max(a,toN(y+'-01-01')),e=Math.min(b,toN(y+'-12-31'));top+=`<span class="tla" style="left:${X(s)}px;width:${X(e+1)-X(s)}px"><em>${y}년</em></span>`}
-    for(const m of months){const s=Math.max(a,toN(m+'-01')),e=Math.min(b,toN(addM(m,1)+'-01')-1),w=X(e+1)-X(s);bot+=`<span class="tlt" style="left:${X(s)}px;width:${w}px">${w>=26?+m.slice(5)+'월':''}</span>`;bg+=`<i class="tlm" style="left:${X(s)}px"></i>`}
-  }else{
-    for(const m of months){const s=Math.max(a,toN(m+'-01')),e=Math.min(b,toN(addM(m,1)+'-01')-1);top+=`<span class="tla" style="left:${X(s)}px;width:${X(e+1)-X(s)}px"><em>${m.slice(0,4)}년 ${+m.slice(5)}월</em></span>`;bg+=`<i class="tlm" style="left:${X(s)}px"></i>`}
-    for(let n=a;n<=b;n++){const w=dow(n),hol=HOL.has(n),off=w===0||w===6||hol;
+  const[tu,bu]=TLHD[z];
+  // 월·분기·반기·연 단위 구간 (단위 시작 월에 맞춤)
+  const per=k=>{const st={m:1,q:3,h:6,y:12}[k],out=[];let y=+toS(a).slice(0,4),m=+toS(a).slice(5,7);m-=(m-1)%st;
+    for(let i=0;i<2000;i++){const s0=toN(`${y}-${pad(m)}-01`);if(s0>b)break;let y2=y,m2=m+st;if(m2>12){y2++;m2-=12}
+      out.push({s0,s:Math.max(a,s0),e:Math.min(b,toN(`${y2}-${pad(m2)}-01`)-1),y,m});y=y2;m=m2}
+    return out};
+  const lb={m:(p,w)=>w>=26?p.m+'월':'',q:(p,w)=>w>=34?`${(p.m+2)/3}분기`:w>=16?`${(p.m+2)/3}Q`:'',h:(p,w)=>w>=40?(p.m===1?'상반기':'하반기'):''};
+  for(const p of per(tu))top+=`<span class="tla" style="left:${X(p.s)}px;width:${X(p.e+1)-X(p.s)}px"><em>${tu==='m'?`${p.y}년 ${p.m}월`:`${p.y}년`}</em></span>`;
+  if(bu==='m'||bu==='q'||bu==='h')for(const p of per(bu)){const w=X(p.e+1)-X(p.s);bot+=`<span class="tlt" style="left:${X(p.s)}px;width:${w}px">${lb[bu](p,w)}</span>`}
+  // 세로 줄: 월마다, 분기·연 경계는 진하게
+  for(const p of per('m'))if(p.s0>=a)bg+=`<i class="tlm${p.m===1?' yr':(p.m-1)%3===0&&!(z==='d'||z==='w')?' qt':''}" style="left:${X(p.s)}px"></i>`;
+  if(z==='d'||z==='w')for(let n=a;n<=b;n++){const w=dow(n),hol=HOL.has(n),off=w===0||w===6||hol;
       if(off)bg+=`<i class="tlo${w===6&&!hol?' sat':''}" style="left:${X(n)}px;width:${Math.max(1,X(n+1)-X(n))}px"${hol?` title="${esc(HOL.get(n))}"`:''}></i>`;
       if(z==='d')bot+=`<span class="tlt d${w===6&&!hol?' sat':off?' sun':''}" style="left:${X(n)}px;width:${px}px">${+toS(n).slice(8)}<small>${WK[w]}</small></span>`;
       else if(w===1)bot+=`<span class="tlt" style="left:${X(n)}px;width:${px*7}px">${md(n)}</span>`}
-  }
   bg+=`<i class="tlnow" style="left:${X(today)+Math.round(px/2)}px" title="오늘 ${dot(todayS)}"></i>`;
   // 줄과 막대
   const rows=tlRows();let body='',nC=new Set();
-  for(const{col,kind}of rows){
-    const{segs,lanes}=tlSegs(col.id)||{segs:[],lanes:1},h=Math.max(50,lanes*TLB+12),y0=Math.round((h-lanes*TLB)/2)+3;
+  for(const{col,kind,off}of rows){
+    const{segs,lanes}=tlSegs(col.id),sub=kind==='on'?'강의장 없이 진행':kind==='temp'?'임시 편성':esc(rsub(col))||'&nbsp;',
+      lbl=`<div class="tlrl"><span class="tlrn"><b>${esc(col.name)}</b><small>${off?'타임라인에서 감춤':sub}</small></span>${tlSw(col.id,col.name,off)}</div>`,cls=kind==='temp'?' tmp':kind==='on'?' onr':'';
+    if(off){ // 접힌 줄: 과정이 있는 기간만 옅게 표시
+      const gh=segs.map(g=>`<i class="tgh" style="left:${X(g.from)}px;width:${Math.max(2,X(g.to+1)-X(g.from))}px;--c:${g.c.color}"></i>`).join('');
+      body+=`<div class="tlr off${cls}" data-r="${col.id}" style="height:34px">${lbl}<div class="tlrt" style="width:${W}px">${gh}</div></div>`;continue}
+    const h=Math.max(50,lanes*TLB+12),y0=Math.round((h-lanes*TLB)/2)+3;
     const bars=(segs||[]).map(g=>{nC.add(g.c.id);const c=g.c,x0=X(g.from),w=Math.max(4,X(g.to+1)-x0),st=status(c),rr=g.r,
         on=(z==='d'||z==='w')&&kind!=='on'?onRuns(g.days).map(u=>`<i class="ton" style="left:${X(u.s)-x0}px;width:${X(u.e+1)-X(u.s)}px"></i>`).join(''):'',
         pg=st[1]==='st-r'?Math.max(0,Math.min(1,(today-g.from+1)/(g.to-g.from+1))):0,
         tip=`${c.name}${c.cohort?' '+c.cohort:''}\n${col.name} · ${dot(toS(g.from))} ~ ${dot(toS(g.to))} (${g.days.length}일)\n과정 전체: ${dot(toS(rr.start))} ~ ${dot(toS(rr.end))} (${stay(rr)})\n상태: ${st[0]}${g.x?'\n다른 대면 과정과 겹치는 날이 있습니다':''}${MOVED.has(c.id)?'\n강의장 변경: '+moveText(c,rr):''}\n클릭: 배정 수정 · 끌기: 옮기기 · 오른쪽 버튼: 도구`;
         return`<div class="tbar${w<30?' nar':''}${stCls(c)}${g.x?' x':''}${kind==='on'||g.days.every(d=>d.on)?' onl':''}${CLIP===c.id?' clip':''}" data-c="${c.id}" style="left:${x0}px;width:${w}px;top:${y0+g.lane*TLB}px;--c:${c.color}" title="${esc(tip)}">${pg?`<i class="tpg" style="width:${(pg*100).toFixed(1)}%"></i>`:''}${on}<span>${esc(lab(c))}${w>170?` <small>${md(g.from)}~${md(g.to)}</small>`:''}</span></div>`}).join('');
-    body+=`<div class="tlr${kind==='temp'?' tmp':kind==='on'?' onr':''}" data-r="${col.id}" style="height:${h}px"><div class="tlrl"><b>${esc(col.name)}</b><small>${kind==='on'?'강의장 없이 진행':kind==='temp'?'임시 편성':esc(rsub(col))||'&nbsp;'}</small></div><div class="tlrt" style="width:${W}px">${bars}</div></div>`;
+    body+=`<div class="tlr${cls}" data-r="${col.id}" style="height:${h}px">${lbl}<div class="tlrt" style="width:${W}px">${bars}</div></div>`;
   }
   const hid=S.courses.filter(c=>c.hidden).length;
-  $('#tlInfo').textContent=`강의장 ${rows.filter(r=>r.kind!=='on').length}곳 · 과정 ${nC.size}개${hid?` · 숨긴 과정 ${hid}개는 보이지 않음`:''}`;
+  const nOff=rows.filter(r=>r.off).length;
+  $('#tlInfo').textContent=`강의장 ${rows.filter(r=>r.kind!=='on'&&!r.off).length}곳 · 과정 ${nC.size}개${nOff?` · 감춘 줄 ${nOff}개`:''}${hid?` · 숨긴 과정 ${hid}개는 보이지 않음`:''}`;
   $('#tl').style.width=(TLW+W)+'px';
   $('#tl').innerHTML=`<div class="tlh"><div class="tlc0">강의장</div><div class="tlax" style="width:${W}px"><div class="tlr1">${top}</div><div class="tlr2">${bot}</div></div></div><div class="tlbd"><div class="tlbg" style="left:${TLW}px;width:${W}px">${bg}</div>${body||'<p class="emp">강의장이 없습니다.</p>'}</div>`;
   TL={a,b,px,W,z};
   const want=tlLeftN==null?today-Math.round(wrap.clientWidth*0.25/px):tlLeftN;
-  wrap.scrollLeft=Math.max(0,(want-a)*px);
+  wrap.scrollLeft=Math.max(0,Math.round((want-a)*px));
 }
 function tlGo(n){if(!TL)return;const w=$('#tlw');w.scrollLeft=Math.max(0,(n-TL.a)*TL.px-(w.clientWidth-TLW)*0.25)}
 function paintTlClip(){$$('#tl .tbar').forEach(b=>b.classList.toggle('clip',b.dataset.c===CLIP))}
@@ -1636,15 +1658,42 @@ function tlAt(x,y){
   const r=tr.getBoundingClientRect(),n=TL.a+Math.floor((x-r.left)/TL.px);
   // 끌고 있는 막대가 포인터 아래 있어도 줄은 세로 위치로 찾습니다
   const row=$$('#tl .tlr').find(e=>{const b=e.getBoundingClientRect();return y>=b.top&&y<b.bottom});
-  const rid=row?.dataset.r,col=rid?tlRows().find(o=>o.col.id===rid)?.col:null;
+  const rid=row&&!row.classList.contains('off')?row.dataset.r:null,col=rid?tlRows().find(o=>o.col.id===rid)?.col:null;
   return{n:Math.max(TL.a,Math.min(TL.b,n)),col};
 }
-$$('#p-timeline input[name=tlz]').forEach(x=>x.addEventListener('change',()=>{if(TL){const w=$('#tlw');tlLeftN=TL.a+(w.scrollLeft+(w.clientWidth-TLW)*0.25)/TL.px}const v=x.value;S.view.tlz=v;save();TL=null;renderTimeline();
-  // 바꾸기 전 왼쪽 25% 지점의 날짜를 그대로 맞춥니다
-  if(tlLeftN!=null)tlGo(Math.round(tlLeftN))}));
+// 보기 단위 바꾸기: 화면 안 cx 위치(없으면 왼쪽 25% 지점)의 날짜가 그 자리에 그대로 남게 합니다
+function tlZoom(z,cx){
+  if(!TLZ[z])return;const w=$('#tlw');
+  if(TL){const x=cx==null?TLW+(w.clientWidth-TLW)*0.25:Math.max(TLW,cx),n=TL.a+(w.scrollLeft+x-TLW)/TL.px;tlLeftN=n-(x-TLW)/TLZ[z].px}
+  S.view.tlz=z;save();TL=null;renderTimeline();
+}
+$$('#p-timeline input[name=tlz]').forEach(x=>x.addEventListener('change',()=>tlZoom(x.value)));
+// 마우스 휠: 위로 굴리면 확대(년→반기→분기→월→주→일), 아래로 굴리면 축소. Shift+휠·가로 휠은 좌우 스크롤
+let tlWA=0,tlWT=0;
+$('#tlw').addEventListener('wheel',e=>{
+  if(!TL||TLD?.on||e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+  e.preventDefault();tlWA+=e.deltaY*(e.deltaMode===1?40:e.deltaMode===2?800:1);
+  const now=performance.now();if(Math.abs(tlWA)<50||now-tlWT<140)return;
+  const i=TLZO.indexOf(TL.z),j=Math.max(0,Math.min(TLZO.length-1,i+(tlWA>0?1:-1)));tlWA=0;tlWT=now;
+  if(j===i)return;closeCtx();tlZoom(TLZO[j],e.clientX-e.currentTarget.getBoundingClientRect().left);
+},{passive:false});
+// 빈 곳을 누른 채 끌면 화면이 따라 움직입니다 (막대·강의장 이름 칸 제외)
+$('#tlw').addEventListener('pointerdown',e=>{
+  const w=e.currentTarget;if(e.button!==0||e.pointerType==='touch'||TLD)return;
+  if(e.target===w&&(e.offsetX>=w.clientWidth||e.offsetY>=w.clientHeight))return; // 스크롤 막대
+  if(e.target.closest('.tbar,.tlrl,.tlc0,button,input,a,label'))return;
+  TLP={x:e.clientX,y:e.clientY,sl:w.scrollLeft,st:w.scrollTop,on:false};
+});
+addEventListener('pointermove',e=>{
+  if(!TLP)return;const dx=e.clientX-TLP.x,dy=e.clientY-TLP.y,w=$('#tlw');
+  if(!TLP.on){if(Math.abs(dx)+Math.abs(dy)<4)return;TLP.on=true;w.classList.add('tpan');closeCtx()}
+  w.scrollLeft=TLP.sl-dx;w.scrollTop=TLP.st-dy;
+});
+const tlPanEnd=()=>{if(!TLP)return;const on=TLP.on;TLP=null;$('#tlw').classList.remove('tpan');if(on){tlSkip=true;setTimeout(()=>{tlSkip=false},0)}};
+addEventListener('pointerup',tlPanEnd);addEventListener('pointercancel',tlPanEnd);
 $('#tlToday').onclick=()=>tlGo(toN(todayS));
 $('#tlNew').onclick=()=>openEditor(null);
-$('#tl').addEventListener('click',e=>{if(tlSkip){tlSkip=false;return}const b=e.target.closest('.tbar');if(b)openEditor(b.dataset.c)});
+$('#tl').addEventListener('click',e=>{const sw=e.target.closest('[data-tlhx]');if(sw)return toggleTlRoom(sw.dataset.tlhx);if(tlSkip){tlSkip=false;return}const b=e.target.closest('.tbar');if(b)openEditor(b.dataset.c)});
 $('#tl').addEventListener('contextmenu',e=>{
   const t=e.target.closest('.tlrt');if(!t||TLD?.on)return;
   const at=tlAt(e.clientX,e.clientY);if(!at?.col)return;e.preventDefault();
@@ -1685,6 +1734,7 @@ $('#tNew').onclick=()=>openInst(null);
 $('#tCsv').onclick=()=>$('#tFile').click();
 $('#tFile').onchange=e=>instCSV(e.target);
 $('#tSample').onclick=()=>dlText('강사정보_예시.csv',SAMPLE_INST);
+$('#ttb').addEventListener('click',e=>{if(e.target.closest('[data-tsample]'))dlText('강사정보_예시.csv',SAMPLE_INST)});
 $('#ttb').addEventListener('click',e=>{const u=e.target.closest('[data-uc]');if(u)return openEditor(u.dataset.uc);const tr=e.target.closest('tr[data-i]');if(!tr)return;const id=tr.dataset.i;if(e.target.closest('[data-id]'))return delInst(id);openInst(id)});
 $('#idlg').addEventListener('submit',e=>{e.preventDefault();saveInst()});
 $('#idlg').addEventListener('click',e=>{if(e.target.closest('[data-iclose]'))return $('#idlg').close();if(e.target.closest('#i-del'))return delInst(IE.id)});
