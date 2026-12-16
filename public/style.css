@@ -636,8 +636,19 @@ h1{font-size:17px;gap:8px}
 #rtb tr[data-r]>td:nth-child(2)::before,#rtb tr[data-r]>td:nth-child(7)::before{content:none}
 #rtb tr[data-r]>td:nth-child(6){grid-column:1/-1}
 .rtab td{height:auto}
+/* 강사정보 목록: 카드 */
+.stack td.emp{display:block;text-align:center}.stack td.emp::before{content:none}
+#ttb tr[data-i]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;padding:14px 4px}
+#ttb tr[data-i]>td{display:block;text-align:left;padding:0;min-width:0}
+#ttb tr[data-i]>td:nth-child(1){grid-area:1/1/2/4;font-size:16px}
+#ttb tr[data-i]>td:nth-child(5){grid-column:1/-1}
+#ttb tr[data-i]>td:nth-child(6){grid-column:1/-1;display:flex;justify-content:flex-end;gap:6px}
+#ttb tr[data-i]>td:nth-child(2)::before{content:'교육직무';display:block;font-size:12px;color:var(--mut)}
+#ttb tr[data-i]>td:nth-child(3)::before{content:'소속';display:block;font-size:12px;color:var(--mut)}
+#ttb tr[data-i]>td:nth-child(4)::before{content:'직책';display:block;font-size:12px;color:var(--mut)}
+.tlbar{flex-wrap:wrap}
 /* 창: 휴대폰 전체 화면 */
-#dlg,#pdlg{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;border-radius:0}
+#dlg,#pdlg,#idlg{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;border-radius:0}
 #dlg form,#pdlg form{height:100%;max-height:none}
 .eh{padding:10px 14px}
 .eh h2{font-size:19px}
@@ -691,3 +702,92 @@ fieldset{padding:10px 12px 12px}
 .g tr.rsat>td.k2 .sub{color:var(--sat)}
 .g tr.rsun>td.k2 .sub{color:var(--red)}
 @media (max-width:700px){.g td.k2 .ci2{height:28px}}
+
+/* 덮어쓰기로 기간을 줄인 회차 표시 */
+.cutm{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;font-size:11px;background:color-mix(in srgb,var(--amb) 16%,var(--bg));color:var(--ink2)}
+.cutn{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+
+/* ── 강사·멘토 배정 (과정 배정 창) ── */
+.stf .sadd select{min-width:0}
+.stf .sadd #s-role{flex:0 0 auto}
+.stf .sadd #s-p{flex:1 1 140px}
+.stf .srow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.stf .xl .sp{display:flex;align-items:center;gap:6px;flex:0 0 8.5em;min-width:0}
+.stf .xl .sp b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stf .xl .mm{font-size:12.5px;line-height:1.45}
+.stf .xl .mm .dt{color:var(--ink);font-size:13px}
+.stf .xl em{font-style:normal;color:var(--red);font-weight:600}
+.ssum{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:13px}
+.ssum .chip{font-weight:400;border-color:var(--line2);color:var(--ink2);gap:4px;align-items:center}
+.ssum .chip b{font-weight:700;color:var(--ink)}
+.ssum .chip small{color:var(--ink3);font-size:11px}
+.rl{font-style:normal;font-size:11px;font-weight:600;padding:0 5px;border-radius:4px;background:var(--soft);color:var(--ink2)}
+.rl.m{background:color-mix(in srgb,var(--onl) 16%,var(--bg));color:var(--onl)}
+.rl.t{background:color-mix(in srgb,var(--pri) 14%,var(--bg));color:var(--pri)}
+.stl{display:block;margin-top:2px;color:var(--ink2);font-size:12px}
+/* ── 강사정보 ── */
+#idlg{width:min(520px,94vw);padding:0;border:0;border-radius:14px;box-shadow:var(--sh2)}
+#idlg .ib{padding:6px 20px 12px;display:grid;gap:10px}
+#idlg .eh,#idlg .ef{padding:14px 20px}
+.uses{display:flex;flex-wrap:wrap;gap:6px}
+.use1{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%;padding:4px 10px;border:1px solid var(--line2);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+button.use1:hover{border-color:var(--c)}
+.use1 .cd{width:8px;height:8px;border-radius:2px;background:var(--c);flex:none}
+.use1 small{color:var(--mut);font-size:12px}
+.use1.hid{opacity:.6}
+#ttb td.use{min-width:260px}
+#ttb td.use>small{display:block;margin-top:4px}
+/* ── 타임라인 ── */
+#p-timeline.on{display:flex;flex-direction:column;min-height:0}
+.tlw{flex:1 1 auto;min-height:300px;overflow:auto;border-top:1px solid var(--line);background:var(--bg);position:relative;outline:none}
+#tl{position:relative}
+.tlh{position:sticky;top:0;z-index:4;display:flex;background:var(--bg);border-bottom:1px solid var(--line2)}
+.tlc0{position:sticky;left:0;z-index:5;flex:0 0 150px;width:150px;display:flex;align-items:flex-end;padding:0 12px 8px;font-size:12px;color:var(--mut);background:var(--bg);border-right:1px solid var(--line2)}
+.tlax{position:relative;height:52px;flex:none}
+.tlr1,.tlr2{position:absolute;left:0;right:0}
+.tlr1{top:0;height:26px;border-bottom:1px solid var(--line)}
+.tlr2{top:26px;height:26px}
+.tla,.tlt{position:absolute;top:0;height:100%;display:flex;align-items:center;padding:0 6px;font-size:12px;white-space:nowrap;overflow:hidden;border-left:1px solid var(--line);box-sizing:border-box}
+.tla{font-weight:600;color:var(--ink);overflow:clip}
+/* 연·월 이름은 왼쪽 끝에 걸려 있어도 보이게 */
+.tla em{position:sticky;left:158px;font-style:normal}
+.tlt{color:var(--ink2)}
+.tlt.d{justify-content:center;flex-direction:column;gap:0;padding:0;font-size:12px;line-height:1.1}
+.tlt.d small{font-size:10px;color:var(--mut)}
+.tlt.sat,.tlt.sat small{color:var(--sat)}
+.tlt.sun,.tlt.sun small{color:var(--red)}
+.tlbd{position:relative}
+.tlbg{position:absolute;top:0;bottom:0;pointer-events:none;z-index:0}
+.tlbg i{position:absolute;top:0;bottom:0}
+.tlo{background:color-mix(in srgb,var(--red) 5%,transparent)}
+.tlo.sat{background:color-mix(in srgb,var(--sat) 5%,transparent)}
+.tlm{width:0;border-left:1px solid var(--line)}
+.tlnow{width:0;border-left:2px solid var(--today);z-index:2}
+.tlr{position:relative;display:flex;border-bottom:1px solid var(--line)}
+.tlr.onr{background:color-mix(in srgb,var(--onl) 4%,transparent)}
+.tlr.tmp{background:color-mix(in srgb,var(--ambl) 4%,transparent)}
+.tlrl{position:sticky;left:0;z-index:3;flex:0 0 150px;width:150px;box-sizing:border-box;padding:8px 12px;background:var(--bg);border-right:1px solid var(--line2);display:flex;flex-direction:column;justify-content:center;min-width:0}
+.tlrl b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlrl small{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlr.onr .tlrl b{color:var(--onl)}
+.tlrt{position:relative;flex:none;z-index:1}
+.tbar.nar{padding:0}.tbar.nar>span{display:none}
+.tbar{position:absolute;height:24px;box-sizing:border-box;display:flex;align-items:center;padding:0 6px 0 8px;border-radius:6px;overflow:hidden;background:color-mix(in srgb,var(--c) 22%,var(--bg));box-shadow:inset 3px 0 0 var(--c),inset 0 0 0 1px color-mix(in srgb,var(--c) 40%,transparent);color:var(--ink);font-size:12px;white-space:nowrap;cursor:grab;user-select:none;touch-action:pan-x pan-y}
+.tbar>span{position:relative;z-index:1;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.tbar>span small{font-weight:400;color:var(--ink2)}
+.tbar .tpg{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--c) 22%,transparent);pointer-events:none}
+.tbar .ton{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,transparent 0 4px,color-mix(in srgb,var(--bg) 70%,transparent) 4px 7px);pointer-events:none}
+.tbar.onl{background:color-mix(in srgb,var(--c) 9%,var(--bg));box-shadow:inset 3px 0 0 color-mix(in srgb,var(--c) 50%,var(--bg)),inset 0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent)}
+.tbar.cs-p{background:color-mix(in srgb,var(--c) 10%,var(--bg));color:var(--ink2)}
+.tbar.cs-e{background:var(--soft);box-shadow:inset 3px 0 0 color-mix(in srgb,var(--c) 45%,var(--bg)),inset 0 0 0 1px var(--line2);color:var(--mut)}
+.tbar.cs-e>span{font-weight:400}
+.tbar.x{box-shadow:inset 3px 0 0 var(--c),inset 0 0 0 2px var(--red)}
+.tbar.clip{outline:2px dashed var(--ink2);outline-offset:1px}
+.tbar:hover{filter:brightness(.97);z-index:2}
+.tbar.drag{z-index:6;opacity:.92;box-shadow:0 6px 18px rgba(0,0,0,.18),inset 3px 0 0 var(--c);cursor:grabbing}
+.tbar.drag.bad{box-shadow:0 6px 18px rgba(0,0,0,.18),inset 0 0 0 2px var(--red)}
+.tl.tdrag .tbar:not(.drag){opacity:.55}
+#tltip{position:fixed;z-index:70;pointer-events:none;max-width:340px;padding:7px 11px;border-radius:10px;background:var(--bg);color:var(--ink2);border:1px solid var(--hair);box-shadow:var(--sh2);font-size:13px}
+#tltip[hidden]{display:none}
+.tlbar{gap:8px}
+.tlz label{cursor:pointer}
