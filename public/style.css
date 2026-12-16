@@ -162,6 +162,10 @@ main{flex:1;min-height:0;position:relative}
 .rz:hover,.rz.on{background:linear-gradient(var(--focus),var(--focus)) right/3px 100% no-repeat}
 body.rzing,body.rzing *{cursor:col-resize!important;user-select:none}
 .lnk{border:0;background:none;color:var(--link);font-size:13px;padding:4px 0;cursor:pointer;text-decoration:none}
+/* 예시 CSV 내려받기 버튼과 안내 */
+.btn.dlb{display:inline-flex;align-items:center;gap:5px}.btn.dlb svg{flex:none}
+.hint.csvh{margin:6px 0 10px}.hint.csvh code{font-size:12px;background:var(--soft);padding:1px 5px;border-radius:4px}
+.emp .lnk{font-size:inherit;padding:0;text-decoration:underline}
 .lnk:hover{text-decoration:underline;text-underline-offset:3px}
 .g thead .s0,.g thead .s1,.g thead .s2{z-index:5}
 .g .rc{min-width:136px;max-width:220px;cursor:pointer}
@@ -720,7 +724,7 @@ fieldset{padding:10px 12px 12px}
 .ssum{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:13px}
 .ssum .chip{font-weight:400;border-color:var(--line2);color:var(--ink2);gap:4px;align-items:center}
 .ssum .chip b{font-weight:700;color:var(--ink)}
-.ssum .chip small{color:var(--ink3);font-size:11px}
+.ssum .chip small{color:var(--mut);font-size:11px}
 .rl{font-style:normal;font-size:11px;font-weight:600;padding:0 5px;border-radius:4px;background:var(--soft);color:var(--ink2)}
 .rl.m{background:color-mix(in srgb,var(--onl) 16%,var(--bg));color:var(--onl)}
 .rl.t{background:color-mix(in srgb,var(--pri) 14%,var(--bg));color:var(--pri)}
@@ -740,7 +744,7 @@ button.use1:hover{border-color:var(--c)}
 /* ── 타임라인 ── */
 #p-timeline.on{display:flex;flex-direction:column;min-height:0}
 .tlw{flex:1 1 auto;min-height:300px;overflow:auto;border-top:1px solid var(--line);background:var(--bg);position:relative;outline:none}
-#tl{position:relative}
+#tl{position:relative;user-select:none;-webkit-user-select:none}
 .tlh{position:sticky;top:0;z-index:4;display:flex;background:var(--bg);border-bottom:1px solid var(--line2)}
 .tlc0{position:sticky;left:0;z-index:5;flex:0 0 150px;width:150px;display:flex;align-items:flex-end;padding:0 12px 8px;font-size:12px;color:var(--mut);background:var(--bg);border-right:1px solid var(--line2)}
 .tlax{position:relative;height:52px;flex:none}
@@ -762,14 +766,27 @@ button.use1:hover{border-color:var(--c)}
 .tlo{background:color-mix(in srgb,var(--red) 5%,transparent)}
 .tlo.sat{background:color-mix(in srgb,var(--sat) 5%,transparent)}
 .tlm{width:0;border-left:1px solid var(--line)}
+.tlm.qt{border-left-color:var(--line2)}
+.tlm.yr{border-left-color:color-mix(in srgb,var(--ink) 28%,transparent)}
 .tlnow{width:0;border-left:2px solid var(--today);z-index:2}
 .tlr{position:relative;display:flex;border-bottom:1px solid var(--line)}
 .tlr.onr{background:color-mix(in srgb,var(--onl) 4%,transparent)}
 .tlr.tmp{background:color-mix(in srgb,var(--ambl) 4%,transparent)}
-.tlrl{position:sticky;left:0;z-index:3;flex:0 0 150px;width:150px;box-sizing:border-box;padding:8px 12px;background:var(--bg);border-right:1px solid var(--line2);display:flex;flex-direction:column;justify-content:center;min-width:0}
+.tlrl{position:sticky;left:0;z-index:3;flex:0 0 150px;width:150px;box-sizing:border-box;padding:6px 10px 6px 12px;background:var(--bg);border-right:1px solid var(--line2);display:flex;align-items:center;gap:8px;min-width:0}
+.tlrn{display:flex;flex-direction:column;justify-content:center;min-width:0;flex:1}
 .tlrl b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tlrl small{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tlr.onr .tlrl b{color:var(--onl)}
+/* 타임라인에서 감춘 줄: 낮게 접고, 과정 있는 기간만 옅은 띠로 */
+.tlr.off{background:color-mix(in srgb,var(--soft) 60%,transparent)}
+.tlr.off .tlrl{padding-top:0;padding-bottom:0}
+.tlr.off .tlrl b{color:var(--mut);font-weight:500}.tlr.off .tlrl small{display:none}
+.tgh{position:absolute;top:14px;height:6px;border-radius:3px;background:color-mix(in srgb,var(--c) 30%,transparent);pointer-events:none}
+/* 빈 곳 끌어 이동 */
+.tlrt,.tlax{cursor:grab}
+.tlr.off .tlrt{cursor:grab}
+.tlw.tpan,.tlw.tpan *{cursor:grabbing!important}
+.tlw.tpan .tbar{pointer-events:none}
 .tlrt{position:relative;flex:none;z-index:1}
 .tbar.nar{padding:0}.tbar.nar>span{display:none}
 .tbar{position:absolute;height:24px;box-sizing:border-box;display:flex;align-items:center;padding:0 6px 0 8px;border-radius:6px;overflow:hidden;background:color-mix(in srgb,var(--c) 22%,var(--bg));box-shadow:inset 3px 0 0 var(--c),inset 0 0 0 1px color-mix(in srgb,var(--c) 40%,transparent);color:var(--ink);font-size:12px;white-space:nowrap;cursor:grab;user-select:none;touch-action:pan-x pan-y}
@@ -786,8 +803,11 @@ button.use1:hover{border-color:var(--c)}
 .tbar:hover{filter:brightness(.97);z-index:2}
 .tbar.drag{z-index:6;opacity:.92;box-shadow:0 6px 18px rgba(0,0,0,.18),inset 3px 0 0 var(--c);cursor:grabbing}
 .tbar.drag.bad{box-shadow:0 6px 18px rgba(0,0,0,.18),inset 0 0 0 2px var(--red)}
-.tl.tdrag .tbar:not(.drag){opacity:.55}
+#tl.tdrag .tbar:not(.drag){opacity:.55}
 #tltip{position:fixed;z-index:70;pointer-events:none;max-width:340px;padding:7px 11px;border-radius:10px;background:var(--bg);color:var(--ink2);border:1px solid var(--hair);box-shadow:var(--sh2);font-size:13px}
 #tltip[hidden]{display:none}
 .tlbar{gap:8px}
 .tlz label{cursor:pointer}
+.tlhint{font-size:12px}
+
+@media (max-width:700px){.tlhint{display:none}}
