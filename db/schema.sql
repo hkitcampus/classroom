@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS courses (
   program_id   text REFERENCES programs(id) ON DELETE SET NULL,
   trainees     integer CHECK (trainees IS NULL OR trainees >= 0),
   hidden       boolean NOT NULL DEFAULT false,
+  cut_hours    numeric(7,2) NOT NULL DEFAULT 0 CHECK (cut_hours >= 0),
   created_at   timestamptz NOT NULL DEFAULT now(),
   updated_at   timestamptz NOT NULL DEFAULT now()
 );
@@ -115,6 +116,28 @@ ALTER TABLE courses ADD COLUMN IF NOT EXISTS trainees integer CHECK (trainees IS
 ALTER TABLE courses  ADD COLUMN IF NOT EXISTS hidden boolean NOT NULL DEFAULT false;
 ALTER TABLE programs ADD COLUMN IF NOT EXISTS hidden boolean NOT NULL DEFAULT false;
 ALTER TABLE rooms    ADD COLUMN IF NOT EXISTS hidden boolean NOT NULL DEFAULT false;
+-- 덮어쓰기로 줄인 훈련시간(시간). 배정 과정의 총 훈련시간 = 과정 정보 훈련시간 − 이 값
+ALTER TABLE courses  ADD COLUMN IF NOT EXISTS cut_hours numeric(7,2) NOT NULL DEFAULT 0 CHECK (cut_hours >= 0);
+
+-- 강사·멘토 명단 (강사정보 메뉴)
+CREATE TABLE IF NOT EXISTS instructors (
+  id          text PRIMARY KEY,
+  name        text NOT NULL,
+  job         text NOT NULL DEFAULT '',   -- 교육직무
+  org         text NOT NULL DEFAULT '',   -- 소속
+  title       text NOT NULL DEFAULT '',   -- 직책
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+-- 배정 과정의 날짜별 강사·멘토 투입 (hours가 비어 있으면 그날 훈련시간 전체)
+CREATE TABLE IF NOT EXISTS course_staff (
+  course_id     text NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  day           date NOT NULL,
+  instructor_id text NOT NULL REFERENCES instructors(id) ON DELETE CASCADE,
+  role          text NOT NULL DEFAULT 'lecturer' CHECK (role IN ('lecturer', 'mentor')),
+  hours         numeric(4,2) CHECK (hours IS NULL OR (hours > 0 AND hours <= 24)),
+  PRIMARY KEY (course_id, day, instructor_id, role)
+);
+CREATE INDEX IF NOT EXISTS course_staff_person_idx ON course_staff (instructor_id, day);
 -- 과정 정보와 연결되지 않은 기존 과정은 과정명·총시간이 같은 것끼리 과정 정보 하나로 묶어 연결합니다
 WITH grp AS (
   SELECT c.name, c.total_hours,
