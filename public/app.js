@@ -63,12 +63,12 @@ function fresh(withSample){
   if(withSample)for(const a of SAMPLE){
     let pg=byName.get(a[0]);
     if(!pg){const[biz,price]=SAMPLE_BIZ[a[1]]||['기타',null];pg={id:rid('P'),code:'P-'+String(byName.size+1).padStart(3,'0'),biz,name:a[0],short:a[1],total:a[3],price,ex:true};byName.set(a[0],pg);programs.push(pg)}
-    courses.push({id:uid(),pid:pg.id,trainees:18+(courses.length*5)%13,name:a[0],short:a[1],cohort:a[2],total:a[3],daily:a[4],color:COLORS[a[5]],room:a[6],start:a[7],offs:a[8],ovs:a[9].map(o=>({mode:'face',...o})),mvs:a[11]||[],memo:'',ex:true,mode:a[10]||'face'});
+    courses.push({id:uid(),pid:pg.id,trainees:18+(courses.length*5)%13,name:a[0],short:a[1],cohort:a[2],total:a[3],daily:a[4],color:COLORS[a[5]],room:a[6],start:a[7],offs:a[8],ovs:a[9].map(o=>({mode:'face',...o})),mvs:a[11]||[],memo:'',staff:[],ex:true,mode:a[10]||'face'});
   }
   return {v:5,
     rooms:RSEED.map(r=>({...r})),
     temps:[{id:'T1',name:'임시 A'},{id:'T2',name:'임시 B'}],
-    programs,courses,
+    programs,courses,inst:[],
     holidays:HSEED.map(h=>({...h})),
     view:{from:todayS.slice(0,7),months:0,temp:true,hideWe:false,cum:false,unused:false,colW:{},theme:'',csort:{k:'start',d:1},corder:[],psort:{k:'manual',d:1},porder:[]}};
 }
@@ -84,11 +84,13 @@ function norm(o){
     rooms:roomsOf(o),
     temps:(o.temps||[]).filter(t=>t&&isT(t.id)).map(t=>({id:String(t.id),name:String(t.name||'임시')})),
     programs:(o.programs||[]).filter(x=>x&&x.id).map(x=>({id:String(x.id),hidden:!!x.hidden,code:String(x.code||''),biz:String(x.biz||'').trim()||'기타',name:String(x.name||''),short:String(x.short||''),total:+x.total||0,price:x.price===null||x.price===''||x.price===undefined||!isFinite(+x.price)?null:Math.round(+x.price),ex:!!x.ex})),
-    courses:(o.courses||[]).filter(c=>c&&c.id).map(c=>({id:String(c.id),hidden:!!c.hidden,pid:typeof c.pid==='string'?c.pid:'',trainees:c.trainees==null||c.trainees===''||!isFinite(+c.trainees)?null:Math.max(0,Math.round(+c.trainees)),name:String(c.name||''),short:String(c.short||''),cohort:String(c.cohort||''),total:+c.total||0,daily:+c.daily||0,color:okColor(c.color),room:typeof c.room==='string'?c.room:'',start:isDate(c.start)?c.start:'',
+    courses:(o.courses||[]).filter(c=>c&&c.id).map(c=>({id:String(c.id),hidden:!!c.hidden,cut:Math.max(0,+c.cut||0),pid:typeof c.pid==='string'?c.pid:'',trainees:c.trainees==null||c.trainees===''||!isFinite(+c.trainees)?null:Math.max(0,Math.round(+c.trainees)),name:String(c.name||''),short:String(c.short||''),cohort:String(c.cohort||''),total:+c.total||0,daily:+c.daily||0,color:okColor(c.color),room:typeof c.room==='string'?c.room:'',start:isDate(c.start)?c.start:'',
       offs:(c.offs||[]).filter(x=>x&&isDate(x.d)).map(x=>({d:x.d,m:String(x.m||'')})),
       ovs:(c.ovs||[]).filter(x=>x&&isDate(x.d)).map(x=>({d:x.d,h:x.h===null||x.h===''||x.h===undefined?null:Math.max(0,+x.h||0),m:String(x.m||''),mode:x.mode==='online'?'online':'face'})),
       mvs:(c.mvs||[]).filter(x=>x&&isDate(x.d)&&typeof x.room==='string'&&x.room).map(x=>({d:x.d,to:isDate(x.to)&&x.to>=x.d?x.to:'',room:x.room,m:String(x.m||'')})),
+      staff:(c.staff||[]).filter(x=>x&&isDate(x.d)&&typeof x.p==='string'&&x.p).map(x=>({d:x.d,p:x.p,r:x.r==='m'?'m':'t',h:x.h===null||x.h===''||x.h===undefined||!isFinite(+x.h)?null:Math.max(0.5,Math.min(24,+x.h))})),
       memo:String(c.memo||''),ex:!!c.ex,mode:c.mode==='online'?'online':'face'})),
+    inst:(o.inst||[]).filter(x=>x&&x.id&&String(x.name||'').trim()).map(x=>({id:String(x.id),name:String(x.name).trim(),job:String(x.job||''),org:String(x.org||''),title:String(x.title||'')})),
     holidays:(o.holidays||[]).filter(h=>h&&isDate(h.d)).map(h=>({d:h.d,n:String(h.n||'휴일')})),
     view:Object.assign({from:todayS.slice(0,7),months:0,temp:true,hideWe:false,cum:false,unused:false,colW:{},theme:'',csort:{k:'start',d:1},corder:[],psort:{k:'manual',d:1},porder:[]},o.view||{})};
   const ids=new Set([...s.rooms.map(r=>r.id),...s.temps.map(t=>t.id)]);
@@ -96,6 +98,7 @@ function norm(o){
   // 강의장 변경은 운영 강의장으로만, 같은 시작일은 하나만 둡니다
   {const real=new Set(s.rooms.map(r=>r.id));s.courses.forEach(c=>{c.mvs=c.mode==='online'?[]:[...new Map(c.mvs.filter(m=>real.has(m.room)).map(m=>[m.d,m])).values()].sort((a,b)=>a.d<b.d?-1:1)})}
   {const pids=new Set(s.programs.map(x=>x.id));s.courses.forEach(c=>{if(c.pid&&!pids.has(c.pid))c.pid=''})}
+  {const ip=new Set(s.inst.map(x=>x.id));s.courses.forEach(c=>{c.staff=c.staff.filter(x=>ip.has(x.p))})}
   hydrate(s);
   if(!/^\d{4}-\d{2}$/.test(s.view.from))s.view.from=todayS.slice(0,7);
   s.view.colW=Object.fromEntries(Object.entries(s.view.colW&&typeof s.view.colW==='object'?s.view.colW:{}).filter(([k,v])=>/^(s[012]|[RT][0-9A-Za-z_-]{1,39}|ON\d{1,3})$/.test(k)&&+v>=16&&+v<=800).map(([k,v])=>[k,Math.round(+v)]));
@@ -117,9 +120,10 @@ function readJSON(k){try{const t=localStorage.getItem(k);return t?JSON.parse(t):
 const drop=k=>{try{localStorage.removeItem(k)}catch(e){}};
 function viewPrefs(){const vw=readJSON(VKEY);return norm({v:4,view:vw&&typeof vw==='object'?vw:{}}).view}
 let S={...fresh(false),view:viewPrefs()};
-const dataOf=s=>({rooms:s.rooms,temps:s.temps,programs:s.programs,courses:s.courses,holidays:s.holidays});
+const dataOf=s=>({rooms:s.rooms,temps:s.temps,programs:s.programs,courses:s.courses,holidays:s.holidays,inst:s.inst||[]});
 // 배정된 과정의 과정명·현황표용·총시간은 '과정 정보'를 따릅니다
-function hydrate(s){const P=new Map(s.programs.map(x=>[x.id,x]));for(const c of s.courses){const x=P.get(c.pid);if(x){c.name=x.name;c.short=x.short;c.total=x.total}}return s}
+// 덮어쓰기로 기간을 줄인 회차는 과정 정보 훈련시간에서 줄인 시간(cut)을 뺀 만큼만 수업합니다
+function hydrate(s){const P=new Map(s.programs.map(x=>[x.id,x]));for(const c of s.courses){const x=P.get(c.pid);if(x){c.name=x.name;c.short=x.short;c.total=Math.max(0.5,Math.round((x.total-(+c.cut||0))*100)/100)}}return s}
 const progOf=c=>c&&c.pid?S.programs.find(x=>x.id===c.pid):null;
 function nextCode(list){let m=0;for(const x of list){const k=/^P-(\d+)$/.exec(x.code||'');if(k)m=Math.max(m,+k[1])}return'P-'+String(m+1).padStart(3,'0')}
 // 과정 정보가 없는 예전 데이터(백업·예전 브라우저 데이터): 같은 과정명·총시간이면 같은 과정 정보로 묶습니다
@@ -188,7 +192,8 @@ function build(){
   const onl=[];
   for(const c of S.courses){
     const r=calc(c);SCH.set(c.id,r);
-    if(!r)continue;
+    // 감춘 과정은 일정만 계산해 두고 현황표(강의장·비대면 열)에는 넣지 않습니다
+    if(!r||c.hidden)continue;
     if(c.mode==='online'){onl.push({c,r});continue}
     if(c.room){putRooms(c,r);if(segsOf(r).length>1)MOVED.add(c.id)}
   }
@@ -197,6 +202,7 @@ function build(){
   const ends=[];
   for(const x of onl){let i=ends.findIndex(e=>e<x.r.start);if(i<0){i=ends.length;ends.push(0)}ends[i]=x.r.end;put('ON'+(i+1),x.c,x.r)}
   LANES=ends.map((_,i)=>({id:'ON'+(i+1),name:ends.length>1?'비대면 '+(i+1):'비대면'}));
+  buildLoad();
 }
 // room 강의장에 넣었을 때 겹치는 대면 날. 강의장 변경이 적용된 날은 옮겨 간 강의장에서 따집니다
 function clash(room,r,ex,first){
@@ -243,7 +249,7 @@ function histGo(from,to,done){
   toast((done==='u'?'되돌렸습니다: ':'다시 실행했습니다: ')+e.msg,done==='u'?'r':'u');
 }
 const undo=()=>histGo(U,RD,'u'),redo=()=>histGo(RD,U,'r');
-const TABN={board:'현황표',courses:'과정 관리',draft:'임시 편성',programs:'과정 정보',rooms:'강의장 정보',setup:'공휴일·백업'};
+const TABN={board:'현황표',timeline:'타임라인',courses:'과정 관리',draft:'임시 편성',programs:'과정 정보',teachers:'강사정보',rooms:'강의장 정보',setup:'공휴일·백업'};
 function paintUndo(){
   const u=U.at(-1),r=RD.at(-1);
   $$('[data-undo]').forEach(b=>{b.disabled=!u;b.title=u?`되돌리기 (Ctrl+Z): ${TABN[u.tab]||''} · ${u.msg}`:'되돌릴 작업이 없습니다'});
@@ -347,6 +353,7 @@ function dayInfo(e,on,narrow){
   let nm=esc(c.short||c.name);if(!narrow){if(st)nm='▶ '+nm+coh;else if(mIn)nm='↪ '+nm+coh;else if(en)nm+=' 종료'}
   const bd=S.view.cum?`${fh(d.cum)}/${fh(c.total)}`:fh(d.h);
   let tip=`${c.name}${c.cohort?' '+c.cohort:''}${d.on?' · 비대면':' · 대면'}\n${e.i+1}일차 / ${last+1}일 · ${fh(d.h)}시간 (누적 ${fh(d.cum)}/${fh(c.total)})\n${dot(toS(e.r.start))} ~ ${dot(toS(e.r.end))} (${stay(e.r)})\n상태: ${status(c)[0]}${d.ex?'\n휴일훈련 (주말·공휴일 수업)':''}`;
+  {const ds=toS(d.n),st=(c.staff||[]).filter(x=>x.d===ds);if(st.length)tip+='\n'+['t','m'].map(k=>{const l=st.filter(x=>x.r===k);return l.length?`${ROLE[k]}: ${l.map(x=>`${iname(x.p)} ${fh(effH(x,d.h))}시간`).join(', ')}`:''}).filter(Boolean).join('\n')}
   if(mvd)tip+=`\n강의장 변경: ${moveText(c,e.r)}${mIn?`\n${rname(pv.rm)}에서 옮겨 온 첫날`:''}${mOut?`\n다음 훈련일(${md(nx.n)})부터 ${rname(nx.rm)}`:''}\n마우스를 올리면 이어지는 강의장을 화살표로 보여 줍니다`;
   return{c,d,st,en,chg,dOn,mIn,mOut,nx,nm,bd,tip};
 }
@@ -499,11 +506,62 @@ function applyManual(shown){
   const was=S.view.csort.k!=='manual';S.view.corder=out;S.view.csort={k:'manual',d:1};save();renderCourses();
   if(was)toast('직접 정한 순서로 바꿨습니다. 항목 이름 옆 화살표를 누르면 다시 정렬됩니다.');
 }
-// 목록 감추기: 감춘 항목은 목록 끝 '펼치기'로 다시 볼 수 있습니다 (현황표·선택 목록에는 그대로 보임)
+// 목록 감추기: 감춘 항목은 목록 끝 '펼치기'로 다시 볼 수 있습니다
+// 감춘 배정 과정은 강의장 현황표에서도 빠집니다 (과정 정보·강의장은 목록에서만 감춤)
 const SHOWH={c:false,p:false,r:false};
-const hideBtn=(x,what)=>`<button type="button" class="btn sm hidetg" data-hide aria-pressed="${!!x.hidden}" title="${x.hidden?'끄면 목록에 다시 보입니다':'목록에서 감춥니다'}" aria-label="${esc(what)} 감추기">감추기</button>`;
+const hideBtn=(x,what,board)=>`<button type="button" class="btn sm hidetg" data-hide aria-pressed="${!!x.hidden}" title="${x.hidden?(board?'끄면 목록과 강의장 현황표·타임라인에 다시 보입니다':'끄면 목록에 다시 보입니다'):(board?'목록과 강의장 현황표·타임라인에서 숨깁니다':'목록에서 숨깁니다')}" aria-label="${esc(what)} 숨김">숨김</button>`;
 const hidRow=(n,key,what,cols)=>n?`<tr class="hidrow"><td colspan="${cols}"><button type="button" class="lnk" data-showhid="${key}" aria-expanded="${SHOWH[key]}">${SHOWH[key]?`숨긴 ${what} 접기 ▴`:`숨긴 ${what} ${n}개 펼치기 ▾`}</button></td></tr>`:'';
-function toggleHide(arr,id,name){const x=arr.find(y=>y.id===id);if(!x)return;const on=!x.hidden;commit(()=>{x.hidden=on},on?`${name(x)} · 감췄습니다. 목록 끝 ‘펼치기’에서 다시 볼 수 있습니다`:`${name(x)} · 목록에 다시 보입니다`)}
+function toggleHide(arr,id,name){const x=arr.find(y=>y.id===id);if(!x)return;const on=!x.hidden;
+  if(arr===S.courses)return on?commit(()=>{x.hidden=true},`${name(x)} · 숨겼습니다. 강의장 현황표·타임라인에서도 빠집니다 · 목록 끝 ‘펼치기’에서 다시 볼 수 있습니다`):unhideCourse(x);
+  commit(()=>{x.hidden=on},on?`${name(x)} · 숨겼습니다. 목록 끝 ‘펼치기’에서 다시 볼 수 있습니다`:`${name(x)} · 목록에 다시 보입니다`)}
+// 덮어쓰기로 기존 과정에서 겹친 날을 잘라 내는 계획
+// 앞쪽이 겹치면 시작일을 겹침 다음 수업일로, 뒤쪽이 겹치면 그만큼 일찍 끝나게, 가운데가 겹치면 그날들을 휴강으로 돌립니다.
+// 어느 경우든 잘라 낸 날의 훈련시간만큼 총 훈련시간을 줄이고, 전부 겹치면 그 과정은 정보 그대로 감춥니다.
+function trimPlan(x,ns){
+  const r=SCH.get(x.id),D=r?r.days:[],cut=D.filter(d=>ns.has(d.n));
+  if(!cut.length)return{x,keep:true};
+  if(cut.length===D.length)return{x,hide:true,cut};
+  let i=0;while(i<D.length&&ns.has(D[i].n))i++;let j=D.length-1;while(j>=0&&ns.has(D[j].n))j--;
+  const hrs=a=>a.reduce((t,d)=>t+d.h,0),cs=new Set(cut.map(d=>toS(d.n))),want=D.filter(d=>!ns.has(d.n)).map(d=>d.n).join();
+  const make=moveStart=>{
+    const y=JSON.parse(JSON.stringify(x));
+    y.ovs=y.ovs.filter(o=>!cs.has(o.d));y.offs=y.offs.filter(o=>!cs.has(o.d));
+    if(moveStart&&i>0)y.start=toS(D[i].n);
+    for(const d of (moveStart?D.slice(i,j+1):D.slice(0,j+1)))if(ns.has(d.n)&&isWork(d.n))y.offs.push({d:toS(d.n),m:'덮어쓰기로 제외'});
+    y.offs.sort((p,q)=>p.d<q.d?-1:1);y.total=Math.round((+x.total-hrs(cut))*100)/100;
+    let r2=calc(y);if(!r2||r2.days.map(d=>d.n).join()!==want)return null;
+    // 새 기간 밖으로 밀려난 휴강·특정일은 정리합니다
+    const inR=o=>{const k=toN(o.d);return k>=r2.start&&k<=r2.end};y.offs=y.offs.filter(inR);y.ovs=y.ovs.filter(inR);
+    r2=calc(y);return r2&&r2.days.map(d=>d.n).join()===want?{y,r2}:null;
+  };
+  const m=make(true)||make(false);
+  return m?{x,y:m.y,r0:r,r2:m.r2,cut,h:hrs(cut)}:{x,hide:true,cut,why:'일정을 나눌 수 없어 감춥니다'};
+}
+// 감춘 과정 다시 보이기: 감춘 사이 그 강의장·날짜에 다른 대면 과정이 들어왔으면 어떻게 할지 묻습니다
+async function unhideCourse(c){
+  const r=SCH.get(c.id),cl=r&&c.mode!=='online'&&c.room&&!isT(c.room)?clash(c.room,r,c.id):[];
+  const show=(extra,tail='')=>commit(()=>{const t=S.courses.find(x=>x.id===c.id);if(t)t.hidden=false;extra?.()},`${lab(c)} · 다시 보입니다 (과정 관리·현황표)${tail}`);
+  if(!cl.length)return show();
+  const ids=[...new Set(cl.flatMap(x=>x.cs.map(y=>y.id)))],cs=ids.map(id=>S.courses.find(x=>x.id===id)).filter(Boolean);
+  const per=x=>{const rr=SCH.get(x.id);return rr?` (${md(rr.start)}~${md(rr.end)})`:''},ns=[...new Set(cl.map(x=>x.n))].sort((a,b)=>a-b);
+  const plans=cs.map(x=>trimPlan(x,new Set(cl.filter(k=>k.cs.some(y=>y.id===x.id)).map(k=>k.n))));
+  const pl=p=>p.hide?`${esc(lab(p.x))}: 전체 기간이 겹쳐 <b>숨김</b>으로 돌립니다${p.why?` (${esc(p.why)})`:''}`
+    :`${esc(lab(p.x))}: ${md(p.r0.start)}~${md(p.r0.end)} → <b>${md(p.r2.start)}~${md(p.r2.end)}</b> (겹친 ${p.cut.length}일 · ${fh(p.h)}시간 줄임)`;
+  const v=await ask('다시 보이게 할 자리에 다른 과정이 있습니다',
+    `<p class="warn">숨겨 둔 사이 <b>‘${esc(lab(c))}’</b>의 원래 자리(${esc(placeOf(c))} ${esc(ymdw(toS(r.start)))}~${md(r.end)})에 다른 과정이 배정되어 ${ns.length}일(${esc(nsText(ns))}) 겹칩니다.</p>
+    <ul>${cs.map(x=>`<li>${esc(lab(x))}${per(x)}</li>`).join('')}</ul>
+    <p><b>겹치는 과정 숨기기</b>: 위 과정 ${cs.length}개를 숨기고 ‘${esc(lab(c))}’를 다시 보이게 합니다. 숨긴 과정은 과정 관리 목록 끝 ‘펼치기’에서 다시 꺼낼 수 있습니다.</p>
+    <p><b>덮어쓰기</b>: ‘${esc(lab(c))}’를 다시 보이게 하고, 기존 과정은 겹친 기간만큼 교육기간을 줄여 저장합니다.</p><ul>${plans.map(p=>`<li>${pl(p)}</li>`).join('')}</ul>
+    <p class="muted">취소하면 ‘${esc(lab(c))}’는 숨긴 채로 둡니다. 어느 쪽이든 되돌리기로 원래대로 돌릴 수 있습니다.</p>`,
+    [{t:'취소',v:null},{t:'덮어쓰기',v:'over',d:1},{t:'겹치는 과정 숨기기',v:'hide',p:1}]);
+  if(v==='hide')return show(()=>{for(const x of S.courses)if(ids.includes(x.id))x.hidden=true},` · 겹친 ${cs.length}개 과정 숨김`);
+  if(v==='over'){
+    const nh=plans.filter(p=>p.hide).length,nt=plans.filter(p=>p.y).length;
+    return show(()=>{for(const p of plans){const t=S.courses.find(x=>x.id===p.x.id);if(!t)continue;
+      if(p.hide)t.hidden=true;else if(p.y){t.start=p.y.start;t.total=p.y.total;t.cut=Math.round(((+t.cut||0)+p.h)*100)/100;t.offs=p.y.offs;t.ovs=p.y.ovs;fitStaff(t)}}},
+      `${nt?` · ${nt}개 과정 기간 줄임`:''}${nh?` · ${nh}개 과정 숨김`:''}`);
+  }
+}
 // 손잡이로 순서 바꾸기 (과정 관리·과정 정보 공통)
 const DRAG={};
 function setupDrag(key,tbSel,paneSel,attr,apply,rerender){
@@ -529,7 +587,7 @@ function renderCourses(){
   const all=courseRows(),rows=all.filter(o=>!o.c.hidden),hrows=all.filter(o=>o.c.hidden);
   const th=(k,t,cl='')=>{const on=cs.k===k,dir=on?(cs.d>0?'up':'dn'):'';return `<th${cl?` class="${cl}"`:''}${on?` aria-sort="${cs.d>0?'ascending':'descending'}"`:''}><button type="button" class="sh ${dir}" data-sk="${k}" title="${t} ${on&&cs.d>0?'내림차순':'오름차순'}으로 정렬">${t}<span class="ar" aria-hidden="true"></span></button></th>`};
   $('#cth').innerHTML=`<tr><th aria-label="순서"></th>${th('name','과정명')}${th('cohort','회차')}<th>방식</th>${th('trainees','수강생','num')}${th('daily','1일','num')}${th('room','강의장')}${th('start','시작일')}${th('end','종료일')}<th class="num">훈련일</th><th>예외</th>${th('status','상태')}${th('fee','훈련비','num')}<th></th></tr>`;
-  const ctr=({c,r,s,p})=>`<tr data-c="${c.id}"${c.hidden?' class="hid"':''}><td class="hd">${c.hidden?'':`<button type="button" class="hdl" aria-label="순서 옮기기: ${esc(c.name)} (위·아래 화살표 키)" title="끌어서 순서 바꾸기"><i></i></button>`}</td><td><div><b><span class="cd" style="--c:${c.color}"></span>${esc(c.name)}</b>${c.ex?'<span class="exm">예시</span>':''}${p?'':'<span class="exm">과정 정보 없음</span>'}<small>${p?`<span class="biz">${esc(p.biz)}</span>`:''}${esc(c.short)}${p?` · ${fh(p.total)}시간`:''}</small></div></td><td>${esc(c.cohort)}</td><td><span class="pill ${kindOf(c)[1]}">${kindOf(c)[0]}</span></td><td class="num">${c.trainees!=null?c.trainees+'명':'—'}</td><td class="num">${fh(c.daily)}</td><td>${(g=>g.length>1?`${esc(rname(g[0].room))}<small class="mvn" title="${esc(moveText(c,r))}">변경 ${g.length-1}회</small>`:esc(placeOf(c)))(c.mode==='online'?[]:segsOf(r))}</td><td class="nw">${r?dot(toS(r.start)):'—'}</td><td class="nw">${r?dot(toS(r.end)):'—'}</td><td class="num">${r?r.days.length+'일':'—'}</td><td class="exc">${c.offs.length||c.ovs.length||c.mvs.length?`휴강 ${c.offs.length}<br>특정일 ${c.ovs.length}${c.mvs.length?`<br>변경 ${c.mvs.length}`:''}`:'—'}</td><td><span class="pill ${s[1]}">${s[0]}</span></td><td class="num">${(f=>f.ok?`<button type="button" class="lnk" data-fee>${wonT(f.total)}</button><small>${f.biz} · ${f.simple?'총액':f.rows.length+'회 지급'}</small>`:`<span class="muted">${f.na?'—':esc(f.note)}</span>`)(feeOf(c,r))}</td><td class="act"><button class="btn sm" data-ed>편집</button><button class="btn sm" data-dup>복제</button>${hideBtn(c,lab(c))}<button class="btn sm dng" data-del>삭제</button></td></tr>`;
+  const ctr=({c,r,s,p})=>`<tr data-c="${c.id}"${c.hidden?' class="hid"':''}><td class="hd">${c.hidden?'':`<button type="button" class="hdl" aria-label="순서 옮기기: ${esc(c.name)} (위·아래 화살표 키)" title="끌어서 순서 바꾸기"><i></i></button>`}</td><td><div><b><span class="cd" style="--c:${c.color}"></span>${esc(c.name)}</b>${c.ex?'<span class="exm">예시</span>':''}${p?'':'<span class="exm">과정 정보 없음</span>'}<small>${p?`<span class="biz">${esc(p.biz)}</span>`:''}${esc(c.short)}${p?` · ${fh(p.total)}시간`:''}${+c.cut>0?` <span class="cutm" title="덮어쓰기로 줄인 회차: 이 회차는 ${fh(c.total)}시간">${fh(c.cut)}시간 줄임</span>`:''}</small>${(l=>l.length?`<small class="stl" title="강사·멘토 투입 합계">${sumText(l)}</small>`:'')(r?staffSum(c,r):[])}</div></td><td>${esc(c.cohort)}</td><td><span class="pill ${kindOf(c)[1]}">${kindOf(c)[0]}</span></td><td class="num">${c.trainees!=null?c.trainees+'명':'—'}</td><td class="num">${fh(c.daily)}</td><td>${(g=>g.length>1?`${esc(rname(g[0].room))}<small class="mvn" title="${esc(moveText(c,r))}">변경 ${g.length-1}회</small>`:esc(placeOf(c)))(c.mode==='online'?[]:segsOf(r))}</td><td class="nw">${r?dot(toS(r.start)):'—'}</td><td class="nw">${r?dot(toS(r.end)):'—'}</td><td class="num">${r?r.days.length+'일':'—'}</td><td class="exc">${c.offs.length||c.ovs.length||c.mvs.length?`휴강 ${c.offs.length}<br>특정일 ${c.ovs.length}${c.mvs.length?`<br>변경 ${c.mvs.length}`:''}`:'—'}</td><td><span class="pill ${s[1]}">${s[0]}</span></td><td class="num">${(f=>f.ok?`<button type="button" class="lnk" data-fee>${wonT(f.total)}</button><small>${f.biz} · ${f.simple?'총액':f.rows.length+'회 지급'}</small>`:`<span class="muted">${f.na?'—':esc(f.note)}</span>`)(feeOf(c,r))}</td><td class="act"><button class="btn sm" data-ed>편집</button><button class="btn sm" data-dup>복제</button>${hideBtn(c,lab(c),true)}<button class="btn sm dng" data-del>삭제</button></td></tr>`;
   $('#ctb').innerHTML=(rows.length?rows.map(ctr).join(''):`<tr><td colspan="14" class="emp">${S.courses.length?'조건에 맞는 과정이 없습니다.':S.programs.length?'배정된 과정이 없습니다. ‘과정 배정’으로 시작하세요.':'먼저 ‘과정 정보’에서 과정을 등록한 뒤 ‘과정 배정’을 누르세요.'}</td></tr>`)+hidRow(hrows.length,'c','과정',14)+(SHOWH.c?hrows.map(ctr).join(''):'');
   $('#ccount').textContent=`${rows.length}개 / 전체 ${S.courses.length}개${hrows.length?` · 숨김 ${hrows.length}개`:''} · ${sortLabel()}`;
   $('#cMan').setAttribute('aria-pressed',String(cs.k==='manual'));
@@ -712,7 +770,7 @@ async function confirmTo(cid,rid){
   if(f!=null){const r2=calc(c,f);body+=`<p class="okt">${ymdw(toS(f))}에 시작하면 겹치지 않고 ${ymdw(toS(r2.end))}에 끝납니다.</p>`;btns.push({t:`${md(f)} 시작으로 확정`,v:'fit',p:1})}
   else body+='<p class="muted">2년 안에 겹치지 않는 시작일이 없습니다. 다른 강의장을 고르거나 겹치는 날을 비대면으로 지정하세요.</p>';
   const v=await ask(`${rm}에 확정 배정`,body,btns);
-  if(v==='fit')commit(()=>{c.room=rid;c.start=toS(f);c.ex=false},`${lab(c)} → ${rm}, ${md(f)} 시작으로 확정`);
+  if(v==='fit')commit(()=>{const r0=SCH.get(c.id);c.room=rid;c.start=toS(f);c.ex=false;moveStaff(c,r0)},`${lab(c)} → ${rm}, ${md(f)} 시작으로 확정`);
 }
 async function bulk(tid,rid){
   const list=S.courses.filter(c=>c.room===tid);if(!list.length)return;
@@ -725,7 +783,7 @@ async function bulk(tid,rid){
 
 /* ---------- rooms ---------- */
 let editRoom=null;
-function roomUse(id){let run=0,plan=0,end=0;for(const c of S.courses){const r=SCH.get(c.id);if(c.room!==id&&!(r&&c.mode!=='online'&&r.days.some(d=>d.rm===id)))continue;if(!r)continue;if(r.end<TODAY)end++;else if(r.start>TODAY)plan++;else run++}return{run,plan,end}}
+function roomUse(id){let run=0,plan=0,end=0;for(const c of S.courses){const r=SCH.get(c.id);if(c.hidden)continue;if(c.room!==id&&!(r&&c.mode!=='online'&&r.days.some(d=>d.rm===id)))continue;if(!r)continue;if(r.end<TODAY)end++;else if(r.start>TODAY)plan++;else run++}return{run,plan,end}}
 function renderRooms(){
   const cap=S.rooms.reduce((a,r)=>a+(+r.cap||0),0),area=S.rooms.reduce((a,r)=>a+(+r.area||0),0);
   $('#rsum').innerHTML=`<div><b>${S.rooms.length}</b><span>강의장</span></div><div><b>${cap}</b><span>총 정원(명)</span></div><div><b>${fh(area)}</b><span>총 면적(㎡)</span></div>`;
@@ -767,10 +825,10 @@ function renderSetup(){
 let E=null,isNew=false;
 function nextColor(){const u=new Map(COLORS.map(c=>[c,0]));S.courses.forEach(c=>u.has(c.color)&&u.set(c.color,u.get(c.color)+1));return[...u].sort((a,b)=>a[1]-b[1])[0][0]}
 function openEditor(id,preset,copy){
-  ED=null;
+  ED=null;SED=null;
   if(copy){E=copy;isNew=true}
   else if(id){const c=S.courses.find(x=>x.id===id);if(!c)return;E=JSON.parse(JSON.stringify(c));isNew=false}
-  else{E={id:uid(),pid:'',trainees:null,name:'',short:'',cohort:'',total:0,daily:8,color:nextColor(),room:preset?.room||'',start:preset?.start||'',offs:[],ovs:[],mvs:[],memo:'',ex:false,mode:preset?.mode==='online'?'online':'face'};isNew=true}
+  else{E={id:uid(),pid:'',trainees:null,name:'',short:'',cohort:'',total:0,daily:8,color:nextColor(),room:preset?.room||'',start:preset?.start||'',offs:[],ovs:[],mvs:[],staff:[],memo:'',ex:false,mode:preset?.mode==='online'?'online':'face'};isNew=true}
   const roomOpts=`<option value="">미배정</option><optgroup label="운영 강의장">${S.rooms.map(r=>`<option value="${r.id}">${esc(r.name)}${r.cap!==''?` (정원 ${r.cap}명)`:''}</option>`).join('')}</optgroup>${S.temps.length?`<optgroup label="임시 강의장">${S.temps.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</optgroup>`:''}`;
   const d=$('#dlg');
   d.innerHTML=`<form id="ef" novalidate>
@@ -808,6 +866,13 @@ function openEditor(id,preset,copy){
       <p class="hint" id="v-mode-h">일부 날을 비대면으로 지정하면 대면·비대면 병행 과정이 됩니다. 비대면인 날은 같은 강의장에 다른 과정이 있어도 배정할 수 있습니다. ‘강의장 변경’은 과정 중간에 강의장을 옮길 때 씁니다.</p>
       <p class="hint" id="v-move-h" hidden><b>강의장 변경</b>: 고른 날부터 다른 강의장에서 진행합니다. 하루만 옮기면 시작일만, 기간이면 끝나는 날까지 넣고, 그 뒤로 계속 옮기면 ‘과정 끝까지’를 고르세요. 여러 번 바꿀 수 있고, 날짜가 겹치면 나중에 시작하는 변경이 적용됩니다.</p>
     </fieldset>
+    <fieldset class="stf"><legend>강사·멘토 <small>날짜별 투입</small></legend>
+      <ul class="xl" id="s-list"></ul>
+      <div class="add sadd"><select id="s-role" aria-label="구분"><option value="t">강사</option><option value="m">멘토</option></select><select id="s-p" class="grow" aria-label="이름"></select><input type="date" id="s-from" aria-label="투입 시작일"><span>~</span><input type="date" id="s-to" aria-label="투입 종료일(선택)"><span class="u"><input type="number" id="s-h" min="0.5" max="24" step="0.5" inputmode="decimal" placeholder="전체" aria-label="하루 투입시간(비우면 그날 훈련시간 전체)"><i>시간</i></span><button type="button" class="btn sm" id="s-add">추가</button><button type="button" class="btn sm" id="s-cancel" hidden>취소</button></div>
+      <div class="srow"><button type="button" class="btn sm" id="s-newp">+ 강사 등록</button><button type="button" class="btn sm" id="s-csv">CSV 가져오기</button><button type="button" class="lnk" id="s-sample">예시 CSV</button><input type="file" id="s-file" accept=".csv,text/csv" hidden></div>
+      <div id="s-sum"></div>
+      <p class="hint">하루 또는 기간으로 넣으면 그 안의 과정 훈련일에만 들어갑니다. 시간을 비우면 그날 훈련시간 전체로 계산합니다. 강사 시간 합은 그날 훈련시간을, 멘토는 1인당 그날 훈련시간을 넘을 수 없고, 한 사람은 여러 과정을 합쳐 하루 ${PMAX}시간까지 투입할 수 있습니다.</p>
+    </fieldset>
   </div></div>
   <div class="ef">${isNew?'':'<button type="button" class="btn dng" id="e-del">삭제</button><button type="button" class="btn" id="e-dup">복제</button>'}<span class="sp"></span><span class="err" id="e-err"></span><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn pri">저장</button></div>
   </form>`;
@@ -835,8 +900,8 @@ function paintProgram(){
 const nextCohort=(pid,skip)=>{const ns=S.courses.filter(c=>c.pid===pid&&c.id!==skip).map(c=>parseInt(c.cohort)).filter(n=>!isNaN(n));const n=ns.length?Math.max(...ns)+1:1;return n<=20?n+'회차':''};
 // 과정을 고르면 과정 정보(과정명·현황표용·총시간)를 불러오고, 새 배정이면 다음 회차와 이전 회차의 1일 시간·색상을 채웁니다
 function applyProgram(pid){
-  const x=S.programs.find(y=>y.id===pid);E.pid=x?x.id:'';if(!x)return paintProgram();
-  E.name=x.name;E.short=x.short;E.total=x.total;
+  const x=S.programs.find(y=>y.id===pid);if(E.pid!==(x?x.id:''))E.cut=0;E.pid=x?x.id:'';if(!x)return paintProgram();
+  E.name=x.name;E.short=x.short;E.total=Math.max(0.5,Math.round((x.total-(+E.cut||0))*100)/100);
   if(isNew){
     const prev=S.courses.filter(c=>c.pid===x.id&&c.id!==E.id).sort((a,b)=>(a.start||'')<(b.start||'')?1:-1)[0];
     const nc=nextCohort(x.id,E.id);if(nc){E.cohort=nc;$('#f-cohort').value=nc}
@@ -858,7 +923,7 @@ function paintVMode(){
   $('#v-to').setAttribute('aria-label',mv?'옮기는 마지막 날(선택)':'종료일(선택)');$('#v-memo').placeholder=mv?'사유 (예: 장비 교체)':'사유';
 }
 function paintSw(){$$('#dlg .swb').forEach(b=>b.classList.toggle('on',b.dataset.col===E.color));$('#f-col').value=E.color}
-function readE(){const px=S.programs.find(y=>y.id===$('#f-pid').value);E.pid=px?px.id:'';if(px){E.name=px.name;E.short=px.short;E.total=px.total}{const tv=$('#f-tr').value.trim();E.trainees=tv===''?null:+tv}E.cohort=$('#f-cohort').value;E.daily=parseFloat($('#f-daily').value)||0;E.mode=$('#dlg input[name=f-mode]:checked')?.value==='online'?'online':'face';E.room=E.mode==='online'?'':$('#f-room').value;E.start=$('#f-start').value;E.memo=$('#f-memo').value}
+function readE(){const px=S.programs.find(y=>y.id===$('#f-pid').value);if(px&&E.pid&&px.id!==E.pid)E.cut=0;E.pid=px?px.id:'';if(px){E.name=px.name;E.short=px.short;E.total=Math.max(0.5,Math.round((px.total-(+E.cut||0))*100)/100)}{const tv=$('#f-tr').value.trim();E.trainees=tv===''?null:+tv}E.cohort=$('#f-cohort').value;E.daily=parseFloat($('#f-daily').value)||0;E.mode=$('#dlg input[name=f-mode]:checked')?.value==='online'?'online':'face';E.room=E.mode==='online'?'':$('#f-room').value;E.start=$('#f-start').value;E.memo=$('#f-memo').value}
 const eErr=m=>{$('#e-err').textContent=m};
 const nextWork=n=>{for(let k=n+1;k<n+20;k++)if(isWork(k))return k;return n+1};
 function grp(list,same){const out=[];for(const o of list){const g=out.at(-1);if(g&&same(g.it[0],o)&&nextWork(toN(g.it.at(-1).d))===toN(o.d))g.it.push(o);else out.push({it:[o]})}return out}
@@ -875,9 +940,10 @@ function updateRes(){
     if(segsOf(r).length>1)h+=`<p class="hint">강의장: ${esc(moveText(E,r))}</p>`;
     if(toN(E.start)!==r.start)h+=`<p class="hint">입력한 시작일(${ymdw(E.start)})이 훈련일이 아니어서 다음 훈련일인 ${ymdw(toS(r.start))}부터 계산했습니다.</p>`;
     if(!last.ov&&last.h!==E.daily)h+=`<p class="hint">마지막 날은 남은 ${fh(last.h)}시간만 진행합니다.</p>`;
+    if(+E.cut>0)h+=`<p class="hint cutn">덮어쓰기로 <b>${fh(E.cut)}시간</b> 줄인 회차입니다 (과정 정보 ${fh(+E.total+ +E.cut)}시간 → 이 회차 ${fh(E.total)}시간). <button type="button" class="btn sm" id="e-uncut">원래 시간으로 되돌리기</button></p>`;
     if(online)h+='<p class="okt">비대면 과정이라 강의장 겹침을 따지지 않습니다.</p>';
     else{
-      if(E.room){const cl=clash(E.room,r,E.id),where=esc(rname(E.room))+(r.days.some(d=>d.mv&&d.rm!==E.room)?'·변경 강의장':'');h+=cl.length?`<p class="warn">${where}에서 다른 대면 과정과 ${cl.length}일 겹칩니다${isT(E.room)?'':' (이대로는 저장할 수 없음)'}: ${clashText(cl,E.room)}</p>`:`<p class="okt">${where}에 겹치는 대면 일정이 없습니다${onDays?' (비대면인 날은 겹쳐도 됩니다)':''}.</p>`}
+      if(E.room){const cl=clash(E.room,r,E.id),where=esc(rname(E.room))+(r.days.some(d=>d.mv&&d.rm!==E.room)?'·변경 강의장':'');h+=cl.length?`<p class="warn">${where}에서 다른 대면 과정과 ${cl.length}일 겹칩니다${isT(E.room)?'':E.hidden?' (감춘 과정이라 저장은 되고, 다시 보이게 할 때 정리합니다)':' (이대로는 저장할 수 없음)'}: ${clashText(cl,E.room)}</p>`:`<p class="okt">${where}에 겹치는 대면 일정이 없습니다${onDays?' (비대면인 날은 겹쳐도 됩니다)':''}.</p>`}
       if(!E.room||isT(E.room))h+=`<div class="cmp">운영 강의장 비교 ${S.rooms.map(rm=>{const k=clash(rm.id,r,E.id).length;return`<span class="chip ${k?'bad':'good'}">${esc(rm.name)} ${k?k+'일 겹침':'가능'}</span>`}).join('')}</div>`;
     }
   }
@@ -892,7 +958,7 @@ function updateRes(){
     vItems.push({d:m.d,h:`<li class="${note?'out':''}${ED?.k==='m'&&ED.mv===m?' ing':''}"><span class="dt">${ymdw(m.d)}${m.to?(m.to!==m.d?' ~ '+ymdw(m.to):''):' ~ 과정 끝까지'}</span><span class="hh">→ ${esc(rname(m.room))}${k?` · ${k}일`:''}</span><i class="tg tgm">강의장 변경</i><span class="mm">${esc(m.m)}${note?`<em>${note}</em>`:''}</span><span class="xb"><button type="button" class="btn sm" data-mve="${i}">수정</button><button type="button" class="btn sm" data-mvd="${i}">삭제</button></span></li>`})})}
   vItems.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
   $('#v-list').innerHTML=vItems.length?vItems.map(x=>x.h).join(''):'<li class="emp">없음</li>';
-  paintEdit();dateBounds();paintPrev();
+  paintEdit();dateBounds();paintPrev();paintStaff();
 }
 function addOff(){
   const a=$('#o-from').value,b=$('#o-to').value||a,m=$('#o-memo').value.trim();
@@ -957,11 +1023,11 @@ function paintPrev(){
 function anchorOf(el){
   if(el.id==='f-start'){const p=prevRun();return p?toS(SCH.get(p.id).end):''}
   if(!isDate(E.start))return'';
-  if(el.id==='o-to'||el.id==='v-to'){const f=$(el.id==='o-to'?'#o-from':'#v-from').value;return isDate(f)?f:E.start}
+  if(el.id==='o-to'||el.id==='v-to'||el.id==='s-to'){const f=$(el.id==='o-to'?'#o-from':el.id==='v-to'?'#v-from':'#s-from').value;return isDate(f)?f:E.start}
   return E.start;
 }
 function preDate(e){
-  const el=e.target;if(!E||!el.matches?.('#f-start,#o-from,#o-to,#v-from,#v-to')||el.value||el.disabled)return;
+  const el=e.target;if(!E||!el.matches?.('#f-start,#o-from,#o-to,#v-from,#v-to,#s-from,#s-to')||el.value||el.disabled)return;
   const a=anchorOf(el);if(!isDate(a))return;el.value=a;el.dataset.auto=a;el.classList.add('auto');
 }
 function paintEdit(){
@@ -1017,8 +1083,15 @@ async function saveE(){
   if(E.room&&!isDate(E.start)){$('#f-start').focus();return eErr('강의장에 배정하려면 시작일을 입력하세요')}
   let r=isDate(E.start)?calc(E):null;
   if(isDate(E.start)&&!r)return eErr('일정을 계산할 수 없습니다');
+  // 강사·멘토: 일정 밖으로 밀려난 투입은 정리하고, 남은 투입이 규칙(그날 시간·1인 하루 ${PMAX}시간)에 맞는지 확인합니다
+  let staffDrop=0;
+  if(E.staff?.length){
+    const okN=new Set((r?.days||[]).map(d=>d.n)),keep=E.staff.filter(x=>okN.has(toN(x.d)));staffDrop=E.staff.length-keep.length;
+    const iss=staffIssues({...E,staff:keep},r||{days:[]});if(iss.length){paintStaff();return eErr('강사·멘토: '+issueText(iss))}
+    E.staff=keep;
+  }
   // 일정이 늦어지고 같은 강의장에 이후 과정이 있으면 함께 미룰지 묻습니다
-  const orig=isNew?null:S.courses.find(x=>x.id===E.id),r0=orig&&orig.mode!=='online'&&orig.room===E.room?SCH.get(orig.id):null;
+  const orig=isNew?null:S.courses.find(x=>x.id===E.id),r0=orig&&!orig.hidden&&orig.mode!=='online'&&orig.room===E.room?SCH.get(orig.id):null;
   let later=null;
   {const lp=laterPlan(E,r,r0);
     if(lp){
@@ -1031,7 +1104,8 @@ async function saveE(){
     }
   }
   const skip=new Set((later||[]).map(m=>m.c.id)),clashE=(room,rr)=>clash(room,rr,E.id).map(x=>({...x,cs:x.cs.filter(c=>!skip.has(c.id))})).filter(x=>x.cs.length);
-  if(E.mode!=='online'&&E.room&&!isT(E.room)){
+  // 감춘 과정은 현황표에 없으므로 겹침을 따지지 않습니다 (다시 보이게 할 때 확인합니다)
+  if(!E.hidden&&E.mode!=='online'&&E.room&&!isT(E.room)){
     const cl=clashE(E.room,r);
     if(cl.length){
       // 이미 저장돼 있던 겹침만 남은 경우는 막지 않고, 새로 생기는 대면 겹침은 막습니다
@@ -1046,7 +1120,7 @@ async function saveE(){
     }
   }
   const c=JSON.parse(JSON.stringify(E));c.color=okColor(c.color);c.ex=false;
-  if(!commit(()=>{const i=S.courses.findIndex(x=>x.id===c.id);if(i<0)S.courses.push(c);else S.courses[i]=c;if(later)pushApply({moves:later})},(isNew?'등록했습니다 · ':'저장했습니다 · ')+lab(c)+(later?` · 이후 ${later.length}개 과정 미룸`:'')))return;
+  if(!commit(()=>{const i=S.courses.findIndex(x=>x.id===c.id);if(i<0)S.courses.push(c);else S.courses[i]=c;if(later)pushApply({moves:later})},(isNew?'등록했습니다 · ':'저장했습니다 · ')+lab(c)+(later?` · 이후 ${later.length}개 과정 미룸`:'')+(staffDrop?` · 과정 기간 밖 강사·멘토 배정 ${staffDrop}건 정리`:'')))return;
   $('#dlg').close();
 }
 // 훈련일(평일·공휴일 제외) 세기와 더하기
@@ -1057,7 +1131,7 @@ const addWork=(n,k)=>{while(k>0){n++;if(isWork(n))k--}return n};
 function laterPlan(c2,r2,r0){
   if(!r0||!r2||c2.mode==='online'||!c2.room)return null;
   const delta=wdBetween(r0.end,r2.end);if(delta<1)return null;
-  const subs=S.courses.filter(x=>x.id!==c2.id&&x.mode!=='online'&&x.room===c2.room).map(x=>({x,r:SCH.get(x.id)})).filter(o=>o.r&&o.r.start>r0.end).sort((p,q)=>p.r.start-q.r.start);
+  const subs=S.courses.filter(x=>x.id!==c2.id&&!x.hidden&&x.mode!=='online'&&x.room===c2.room).map(x=>({x,r:SCH.get(x.id)})).filter(o=>o.r&&o.r.start>r0.end).sort((p,q)=>p.r.start-q.r.start);
   if(!subs.length)return null;
   const occ=new Map(),put=r=>r.days.forEach(d=>{if(d.on)return;let z=occ.get(d.rm);if(!z)occ.set(d.rm,z=new Set());z.add(d.n)});put(r2);
   const ids=new Set([c2.id,...subs.map(o=>o.x.id)]),moves=[];
@@ -1070,7 +1144,7 @@ function laterPlan(c2,r2,r0){
   for(const m of moves)for(const d of calc(m.c,m.a1).days){if(d.on)continue;const l=OCC.get(d.rm)?.get(d.n);if(l&&l.some(e=>!ids.has(e.c.id)&&!e.d.on))return{ok:false,delta,subs,why:`‘${lab(m.c)}’ 과정이 ${rname(d.rm)} ${md(d.n)}에 다른 과정과 겹치게 됩니다`}}
   return{ok:true,delta,moves};
 }
-function dupOf(c){const o={...JSON.parse(JSON.stringify(c)),id:uid(),room:'',start:'',offs:[],ovs:[],mvs:[],ex:false,color:nextColor()};o.cohort=c.pid?nextCohort(c.pid,null):/\d/.test(c.cohort)?c.cohort.replace(/\d+/,m=>String(+m+1)):c.cohort;return o}
+function dupOf(c){const o={...JSON.parse(JSON.stringify(c)),id:uid(),room:'',start:'',offs:[],ovs:[],mvs:[],staff:[],ex:false,hidden:false,color:nextColor()};if(o.cut){o.total=Math.round((+o.total+ +o.cut)*100)/100;o.cut=0}o.cohort=c.pid?nextCohort(c.pid,null):/\d/.test(c.cohort)?c.cohort.replace(/\d+/,m=>String(+m+1)):c.cohort;return o}
 async function delCourse(id){
   const c=S.courses.find(x=>x.id===id);if(!c)return false;
   const v=await ask('과정 삭제',`<p><b>${esc(eul(lab(c)))}</b> 삭제합니다. 되돌리기로 복구할 수 있습니다.</p>`,[{t:'취소',v:null},{t:'삭제',v:1,d:1}]);
@@ -1133,11 +1207,11 @@ async function importText(t){
 }
 
 /* ---------- NeonDB sync ---------- */
-const OPKEY={rooms:'id',programs:'id',courses:'id',holidays:'d'};
+const OPKEY={rooms:'id',programs:'id',courses:'id',holidays:'d',inst:'id'};
 // 키 순서와 상관없이 같은 내용이면 같은 문자열이 되도록 비교합니다
 const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((a,y)=>(a[y]=x[y],a),{}):x);
 function roomRows(s){return[...s.rooms.map((r,i)=>({id:r.id,kind:'room',name:r.name,cap:r.cap,area:r.area,ho:r.ho,sort:i,hidden:!!r.hidden})),...s.temps.map((t,i)=>({id:t.id,kind:'temp',name:t.name,cap:'',area:'',ho:'',sort:i,hidden:false}))]}
-const rowsOf=(s,t)=>t==='rooms'?roomRows(s):t==='programs'?s.programs:t==='courses'?s.courses:s.holidays;
+const rowsOf=(s,t)=>t==='rooms'?roomRows(s):t==='programs'?s.programs:t==='courses'?s.courses:t==='inst'?(s.inst||[]):s.holidays;
 function diffList(a,b,key,out){const A=new Map(a.map(x=>[x[key],canon(x)]));const B=new Set();for(const x of b){B.add(x[key]);if(A.get(x[key])!==canon(x))out.upsert.push(x)}for(const k of A.keys())if(!B.has(k))out.delete.push(k)}
 const emptyOps=()=>Object.fromEntries(Object.keys(OPKEY).map(t=>[t,{upsert:[],delete:[]}]));
 const emptyBase=()=>Object.fromEntries(Object.keys(OPKEY).map(t=>[t,{}]));
@@ -1266,7 +1340,357 @@ async function boot(){
 addEventListener('beforeunload',e=>{if(MODE.pending||MODE.busy){e.preventDefault();e.returnValue=''}});
 
 /* ---------- routing / render ---------- */
-const TABS=['board','courses','draft','programs','rooms','setup'];
+/* ---------- 강사·멘토 ---------- */
+// 투입 기록: 과정마다 staff:[{d 날짜, p 강사 id, r 't' 강사 | 'm' 멘토, h 시간(비우면 그날 훈련시간 전체)}]
+const ROLE={t:'강사',m:'멘토'},PMAX=8;
+const instOf=id=>S.inst.find(x=>x.id===id);
+const iname=id=>instOf(id)?.name||'(삭제된 사람)';
+// 그날 실제 투입시간: 시간을 비웠으면 그날 훈련시간 전체, 적었으면 그날 훈련시간을 넘지 않게
+const effH=(s,dh)=>dh==null?0:s.h==null?dh:Math.min(+s.h,dh);
+const dayMap=r=>new Map((r?.days||[]).map(d=>[d.n,d.h]));
+// 사람·날짜별 투입(감춘 과정 제외): build() 때마다 다시 만듭니다
+let PLOAD=new Map();
+function buildLoad(){
+  PLOAD=new Map();
+  for(const c of S.courses){if(c.hidden||!c.staff?.length)continue;const r=SCH.get(c.id);if(!r)continue;const m=dayMap(r);
+    for(const s of c.staff||[]){const n=toN(s.d),dh=m.get(n);if(dh==null)continue;const k=s.p+'|'+n;let l=PLOAD.get(k);if(!l)PLOAD.set(k,l=[]);l.push({c,r:s.r,h:effH(s,dh)})}}
+}
+const loadOf=(p,n,except)=>(PLOAD.get(p+'|'+n)||[]).filter(x=>x.c.id!==except).reduce((t,x)=>t+x.h,0);
+// 한 과정의 강사·멘토 합계 [{p,r,h,days,from,to}]
+function staffSum(c,r){
+  const m=dayMap(r),g=new Map();
+  for(const s of c.staff||[]){const n=toN(s.d),dh=m.get(n);if(dh==null)continue;const k=s.p+'|'+s.r;let o=g.get(k);if(!o)g.set(k,o={p:s.p,r:s.r,h:0,days:0,from:n,to:n});o.h+=effH(s,dh);o.days++;o.from=Math.min(o.from,n);o.to=Math.max(o.to,n)}
+  return[...g.values()].sort((a,b)=>a.r<b.r?1:a.r>b.r?-1:b.h-a.h);
+}
+const sumText=l=>l.map(x=>`${ROLE[x.r]} ${esc(iname(x.p))} ${fh(x.h)}시간`).join(' · ');
+// 규칙 검사: 기간 밖, 멘토 1인 시간 > 그날 시간, 강사 합 > 그날 시간, 1인 하루 합 > 8시간(다른 과정 포함)
+function staffIssues(c,r,only){
+  const m=dayMap(r),out=[],by=new Map();
+  for(const s of c.staff||[]){const n=toN(s.d);(by.get(n)||by.set(n,[]).get(n)).push(s)}
+  for(const[n,l]of [...by].sort((a,b)=>a[0]-b[0])){
+    if(only&&!only.has(n))continue;
+    const dh=m.get(n);if(dh==null){out.push(`${md(n)}은 과정 훈련일이 아닙니다`);continue}
+    for(const s of l)if(s.h!=null&&+s.h>dh)out.push(`${md(n)} ${ROLE[s.r]} ${iname(s.p)}: 투입 ${fh(s.h)}시간이 그날 훈련시간 ${fh(dh)}시간을 넘습니다`);
+    const lt=l.filter(s=>s.r==='t').reduce((t,s)=>t+effH(s,dh),0);
+    if(lt>dh+1e-9)out.push(`${md(n)} 강사 투입 합계 ${fh(lt)}시간이 그날 훈련시간 ${fh(dh)}시간을 넘습니다`);
+    const per=new Map();for(const s of l)per.set(s.p,(per.get(s.p)||0)+effH(s,dh));
+    for(const[p,h]of per){const tot=h+loadOf(p,n,c.id);if(tot>PMAX+1e-9)out.push(`${md(n)} ${iname(p)}: 다른 과정 포함 하루 ${fh(tot)}시간 (1인 하루 최대 ${PMAX}시간)`)}
+  }
+  return out;
+}
+const issueText=l=>l.slice(0,4).join(' / ')+(l.length>4?` 외 ${l.length-4}건`:'');
+// 기간(또는 하루) 안의 과정 훈련일에 투입을 넣습니다. 같은 사람·구분·날짜는 새 값으로 바꿉니다
+function staffPut(c,r,{p,role,a,b,h}){
+  if(!r)return{err:'시작일을 먼저 넣어 일정을 계산하세요'};
+  if(!p)return{err:'강사·멘토를 고르세요'};
+  if(!isDate(a))return{err:'투입 날짜를 고르세요'};
+  const x=toN(a),y=isDate(b)?toN(b):x;if(y<x)return{err:'끝나는 날이 시작일보다 빠릅니다'};
+  if(x<r.start||y>r.end)return{err:`과정 기간(${dot(toS(r.start))}~${dot(toS(r.end))}) 안의 날짜만 지정할 수 있습니다`};
+  const ns=r.days.filter(d=>d.n>=x&&d.n<=y).map(d=>d.n);if(!ns.length)return{err:'그 기간에는 과정 훈련일이 없습니다'};
+  if(h!=null&&!(h>0&&h<=24))return{err:'투입시간은 0보다 크고 24시간 이하로 넣으세요'};
+  const keep=(c.staff||[]).filter(s=>!(s.p===p&&s.r===role&&ns.includes(toN(s.d)))),add=ns.map(n=>({d:toS(n),p,r:role,h}));
+  const t={...c,staff:[...keep,...add].sort((u,v)=>u.d<v.d?-1:u.d>v.d?1:0)},iss=staffIssues(t,r,new Set(ns));
+  if(iss.length)return{err:issueText(iss)};
+  return{staff:t.staff,n:ns.length};
+}
+// 목록용 묶음: 같은 사람·구분·시간이 이어지는 훈련일끼리
+function staffGroups(c,r){
+  const m=dayMap(r),idx=new Map((r?.days||[]).map((d,i)=>[d.n,i])),l=[...(c.staff||[])].sort((u,v)=>u.p<v.p?-1:u.p>v.p?1:u.r<v.r?-1:u.r>v.r?1:u.d<v.d?-1:1),gs=[];
+  for(const s of l){const n=toN(s.d),i=idx.get(n),g=gs[gs.length-1];
+    if(g&&g.p===s.p&&g.r===s.r&&g.h===s.h&&i!=null&&g.li!=null&&i===g.li+1){g.it.push(s);g.li=i;g.to=n;g.sum+=effH(s,m.get(n))}
+    else gs.push({p:s.p,r:s.r,h:s.h,it:[s],li:i??null,from:n,to:n,out:i==null,sum:effH(s,m.get(n))})}
+  return gs.sort((a,b)=>a.from-b.from||(a.r<b.r?1:-1));
+}
+// 과정을 끌어 옮기거나 뒤로 밀면 강사·멘토 투입도 같은 ‘몇째 훈련일’로 따라 옮깁니다 (r0: 옮기기 전 일정)
+function moveStaff(t,r0){
+  if(!t?.staff?.length)return;const r1=calc(t);if(!r0||!r1){t.staff=[];return}
+  const idx=new Map(r0.days.map((d,i)=>[d.n,i])),seen=new Set();
+  t.staff=t.staff.map(x=>{const i=idx.get(toN(x.d)),d=i==null?null:r1.days[i];return d?{...x,d:toS(d.n)}:null})
+    .filter(x=>{if(!x)return false;const k=x.d+'|'+x.p+'|'+x.r;if(seen.has(k))return false;seen.add(k);return true});
+}
+// 기간이 줄어 훈련일이 아니게 된 날의 투입은 지웁니다
+function fitStaff(t){if(!t?.staff?.length)return;const r=calc(t),ok=new Set((r?.days||[]).map(d=>d.n));t.staff=t.staff.filter(x=>ok.has(toN(x.d)))}
+let SG=[],SED=null;
+function paintStaff(){
+  const ul=$('#s-list');if(!ul)return;
+  const r=isDate(E.start)?calc(E):null;SG=staffGroups(E,r);
+  ul.innerHTML=SG.length?SG.map((g,i)=>`<li class="${g.out?'out':''}${SED&&SED.i===i?' ing':''}"><span class="sp"><i class="rl ${g.r}">${ROLE[g.r]}</i><b>${esc(iname(g.p))}</b></span><span class="mm"><span class="dt">${g.from===g.to?ymdw(toS(g.from)):`${ymdw(toS(g.from))} ~ ${ymdw(toS(g.to))}`}</span><br>${g.it.length}일 · ${g.h==null?'그날 시간 전체':fh(g.h)+'시간/일'}${g.out?' <em>기간 밖</em>':` · 합계 ${fh(g.sum)}시간`}</span><span class="xb"><button type="button" class="btn sm" data-se="${i}">수정</button><button type="button" class="btn sm" data-sd="${i}">삭제</button></span></li>`).join(''):'<li class="emp">없음</li>';
+  const sum=r?staffSum(E,r):[];
+  $('#s-sum').innerHTML=sum.length?`<div class="ssum"><b>투입 합계</b>${sum.map(x=>`<span class="chip"><i class="rl ${x.r}">${ROLE[x.r]}</i>${esc(iname(x.p))} <b>${fh(x.h)}시간</b><small>${x.days}일</small></span>`).join('')}</div>`:'';
+  const sel=$('#s-p'),cur=sel.value;
+  sel.innerHTML=`<option value="">${S.inst.length?'이름 선택':'먼저 강사를 등록하세요'}</option>`+[...S.inst].sort((a,b)=>a.name.localeCompare(b.name,'ko')).map(x=>`<option value="${x.id}">${esc(x.name)}${x.org||x.job?` (${esc([x.org,x.job].filter(Boolean).join(' · '))})`:''}</option>`).join('');
+  if(S.inst.some(x=>x.id===cur))sel.value=cur;
+  const f=$('#s-from'),t=$('#s-to');if(r){f.min=t.min=toS(r.start);f.max=t.max=toS(r.end);if(isDate(f.value))t.min=f.value}else{f.min=t.min=f.max=t.max=''}
+  $('#s-add').textContent=SED?'수정 적용':'추가';$('#s-cancel').hidden=!SED;$('#s-add').closest('.add').classList.toggle('ing',!!SED);
+}
+function clearStaffRow(){$('#s-from').value=$('#s-to').value=$('#s-h').value='';unauto(['s-from','s-to'])}
+function staffAdd(){
+  const r=isDate(E.start)?calc(E):null,hv=$('#s-h').value.trim(),h=hv===''?null:+hv;
+  const base=SED?{...E,staff:E.staff.filter(s=>!SED.keys.has(s.d+'|'+s.p+'|'+s.r))}:E;
+  const res=staffPut(base,r,{p:$('#s-p').value,role:$('#s-role').value,a:$('#s-from').value,b:$('#s-to').value,h});
+  if(res.err)return eErr(res.err);
+  E.staff=res.staff;SED=null;clearStaffRow();eErr('');updateRes();
+}
+function staffEdit(i){
+  const g=SG[i];if(!g)return;SED={i,keys:new Set(g.it.map(s=>s.d+'|'+s.p+'|'+s.r))};
+  $('#s-role').value=g.r;$('#s-p').value=g.p;$('#s-from').value=toS(g.from);$('#s-to').value=toS(g.to);$('#s-h').value=g.h??'';unauto(['s-from','s-to']);
+  eErr('');paintStaff();$('#s-from').focus();
+}
+function staffDel(i){const g=SG[i];if(!g)return;const ks=new Set(g.it.map(s=>s.d+'|'+s.p+'|'+s.r));E.staff=E.staff.filter(s=>!ks.has(s.d+'|'+s.p+'|'+s.r));if(SED)SED=null;updateRes()}
+
+/* CSV: Excel이 저장한 CP949(EUC-KR)와 UTF-8을 모두 읽습니다 */
+function decodeCSV(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf).replace(/^﻿/,'')}catch(e){try{return new TextDecoder('euc-kr').decode(buf)}catch(e2){return new TextDecoder().decode(buf)}}}
+function parseCSV(t){
+  const rows=[];let row=[],cell='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch;continue}
+    if(ch==='"')q=true;else if(ch===','){row.push(cell);cell=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(cell);rows.push(row);row=[];cell=''}else cell+=ch}
+  if(cell!==''||row.length){row.push(cell);rows.push(row)}
+  return rows.map(r=>r.map(x=>x.trim())).filter(r=>r.some(x=>x!==''));
+}
+// 첫 줄 제목으로 열을 찾습니다 (순서는 상관없음)
+function csvTable(rows,cols){
+  if(!rows.length)return{err:'빈 파일입니다'};
+  const h=rows[0].map(x=>x.replace(/\s/g,'')),idx={};
+  for(const[k,names]of Object.entries(cols)){const i=h.findIndex(x=>names.includes(x));idx[k]=i}
+  return{idx,body:rows.slice(1)};
+}
+const csvDate=v=>{const m=String(v||'').trim().match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})\.?$/);return m?`${m[1]}-${pad(+m[2])}-${pad(+m[3])}`:''};
+async function readCSVFile(inp){const f=inp.files?.[0];inp.value='';if(!f)return null;if(f.size>2e6){toast('파일이 너무 큽니다 (2MB 이하)');return null}return parseCSV(decodeCSV(await f.arrayBuffer()))}
+// 예시 CSV 내려받기 (Excel에서 한글이 깨지지 않도록 BOM 포함)
+async function dlText(name,text){
+  const data='﻿'+text;
+  if(DL){try{await DL.save({filename:name,data});toast('파일을 저장했습니다')}catch(e){if(e?.code!=='declined')toast('저장하지 못했습니다')}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+}
+const SAMPLE_INST='이름,교육직무,소속,직책\n김하늘,데이터 분석,한경닷컴 IT교육센터,책임강사\n이도윤,UXUI 디자인,프리랜서,강사\n박서연,프로젝트 멘토링,○○테크,선임연구원\n';
+const SAMPLE_STAFF=()=>{const r=isDate(E?.start)?calc(E):null,a=r?toS(r.start):'2027-03-02',b=r?toS(r.days[Math.min(4,r.days.length-1)].n):'2027-03-08',c=r?toS(r.days[Math.min(1,r.days.length-1)].n):'2027-03-03';
+  return`구분,이름,시작일,종료일,투입시간,교육직무,소속,직책\n강사,김하늘,${a},${b},6,데이터 분석,한경닷컴 IT교육센터,책임강사\n강사,이도윤,${a},${b},2,UXUI 디자인,프리랜서,강사\n멘토,박서연,${c},,,프로젝트 멘토링,○○테크,선임연구원\n`};
+// 명단에서 이름으로 찾고, 없으면 새로 만들 목록에 넣습니다
+function findOrNew(name,extra,fresh){
+  const n=name.trim();let x=S.inst.find(y=>y.name===n)||fresh.find(y=>y.name===n);
+  if(!x){x={id:uid(),name:n.slice(0,40),job:(extra.job||'').slice(0,60),org:(extra.org||'').slice(0,60),title:(extra.title||'').slice(0,40)};fresh.push(x)}
+  return x;
+}
+// 과정 배정 창: CSV로 강사·멘토 투입을 한꺼번에 넣습니다
+async function staffCSV(inp){
+  const rows=await readCSVFile(inp);if(!rows)return;
+  const{idx,body,err}=csvTable(rows,{role:['구분','역할'],name:['이름','성명'],a:['시작일','날짜','투입일'],b:['종료일','끝','종료'],h:['투입시간','시간'],job:['교육직무','직무'],org:['소속'],title:['직책']});
+  if(err)return eErr(err);if(idx.name<0||idx.a<0)return eErr('첫 줄에 ‘이름’과 ‘시작일’ 열이 있어야 합니다. 예시 CSV를 참고하세요.');
+  const r=isDate(E.start)?calc(E):null;if(!r)return eErr('시작일을 먼저 넣어 일정을 계산하세요');
+  const fresh=[],plan=[],bad=[];
+  body.forEach((row,i)=>{const g=k=>idx[k]>=0?row[idx[k]]||'':'';const name=g('name');if(!name)return bad.push(`${i+2}행: 이름 없음`);
+    const a=csvDate(g('a'));if(!a)return bad.push(`${i+2}행: 시작일 형식`);const hv=g('h').replace(/시간$/,'');
+    plan.push({row:i+2,x:findOrNew(name,{job:g('job'),org:g('org'),title:g('title')},fresh),role:/멘토|mentor/i.test(g('role'))?'m':'t',a,b:csvDate(g('b'))||a,h:hv===''?null:+hv})});
+  // 새 사람은 명단에 먼저 등록합니다 (되돌리기 한 번으로 취소 가능)
+  if(fresh.length)commit(()=>{S.inst.push(...fresh.map(x=>({...x})))},`강사 ${fresh.length}명 등록 (CSV)`);
+  let cur=E,okN=0;
+  for(const o of plan){const res=staffPut(cur,r,{p:o.x.id,role:o.role,a:o.a,b:o.b,h:o.h});if(res.err)bad.push(`${o.row}행 ${o.x.name}: ${res.err}`);else{cur={...cur,staff:res.staff};okN++}}
+  E.staff=cur.staff;updateRes();
+  eErr(bad.length?`CSV ${okN}건 반영, ${bad.length}건 건너뜀 — ${bad.slice(0,3).join(' / ')}${bad.length>3?' …':''}`:'');
+  toast(`CSV에서 ${okN}건을 넣었습니다${fresh.length?` · 새 강사 ${fresh.length}명 등록`:''}${bad.length?` · ${bad.length}건 건너뜀`:''} (저장을 눌러야 반영됩니다)`);
+}
+
+/* 강사정보 화면 */
+const TSORT={name:'이름',job:'교육직무',org:'소속',title:'직책'};
+function instUse(id){ // [{c,r,sum:[...]}]
+  const out=[];
+  for(const c of S.courses){if(!(c.staff||[]).some(s=>s.p===id))continue;const r=SCH.get(c.id);const sum=staffSum(c,r).filter(x=>x.p===id);out.push({c,r,sum})}
+  return out.sort((a,b)=>(a.r?.start??1e9)-(b.r?.start??1e9));
+}
+function renderTeachers(){
+  const q=$('#tq').value.trim().toLowerCase(),k=S.view.tsort||'name';
+  const all=[...S.inst].sort((a,b)=>String(a[k]||'').localeCompare(String(b[k]||''),'ko')||a.name.localeCompare(b.name,'ko'));
+  const rows=all.filter(x=>!q||[x.name,x.job,x.org,x.title].some(v=>String(v).toLowerCase().includes(q)));
+  $('#ttb').innerHTML=rows.length?rows.map(x=>{const u=instUse(x.id),hrs=u.reduce((t,o)=>t+o.sum.reduce((a,s)=>a+s.h,0),0);
+    return`<tr data-i="${x.id}"><td><b>${esc(x.name)}</b></td><td>${esc(x.job)||'—'}</td><td>${esc(x.org)||'—'}</td><td>${esc(x.title)||'—'}</td>
+    <td class="use">${u.length?`<div class="uses">${u.map(o=>`<button type="button" class="use1${o.c.hidden?' hid':''}" data-uc="${o.c.id}" style="--c:${o.c.color}"><span class="cd"></span><b>${esc(lab(o.c))}</b><small>${o.sum.length?o.sum.map(s=>`${ROLE[s.r]} ${fh(s.h)}시간`).join(' · ')+` · ${md(Math.min(...o.sum.map(s=>s.from)))}~${md(Math.max(...o.sum.map(s=>s.to)))}`:'기간 밖'}${o.c.hidden?' · 숨김':''}</small></button>`).join('')}</div><small class="muted">${u.length}개 과정 · 합계 ${fh(hrs)}시간</small>`:'<span class="muted">투입 없음</span>'}</td>
+    <td class="act nw"><button type="button" class="btn sm" data-ie>수정</button> <button type="button" class="btn sm dng" data-id>삭제</button></td></tr>`}).join(''):`<tr><td colspan="6" class="emp">${S.inst.length?'검색 결과가 없습니다.':'등록된 강사가 없습니다. ‘+ 강사 등록’이나 ‘CSV로 등록’으로 추가하세요.'}</td></tr>`;
+  $('#tcount').textContent=`${rows.length}명 / 전체 ${S.inst.length}명`;
+  $('#tsel').value=k;
+}
+let IE=null,IFROM=null;
+function openInst(id,from){
+  IE=id?{...instOf(id)}:{id:uid(),name:'',job:'',org:'',title:''};IFROM=from||null;const isN=!id;
+  const d=$('#idlg');
+  d.innerHTML=`<form id="if" novalidate><div class="eh"><h2>${isN?'강사 등록':'강사 정보 수정'}</h2><button type="button" class="btn ic" data-iclose aria-label="닫기">&#10005;</button></div>
+  <div class="ib">
+    <label class="f">이름 <small>필수</small><input id="i-name" maxlength="40" autocomplete="off"></label>
+    <label class="f">교육직무<input id="i-job" maxlength="60" placeholder="예: 데이터 분석, UXUI 디자인"></label>
+    <div class="r2"><label class="f">소속<input id="i-org" maxlength="60"></label><label class="f">직책<input id="i-title" maxlength="40"></label></div>
+    <p class="warn" id="i-dup" hidden></p>
+    ${isN?'':(u=>u.length?`<div class="f">투입 과정 현황<div class="uses">${u.map(o=>`<span class="use1" style="--c:${o.c.color}"><span class="cd"></span><b>${esc(lab(o.c))}</b><small>${o.sum.map(s=>`${ROLE[s.r]} ${fh(s.h)}시간`).join(' · ')||'기간 밖'}</small></span>`).join('')}</div></div>`:'<p class="muted">아직 투입된 과정이 없습니다. 과정 배정 창의 ‘강사·멘토’에서 배정하면 여기에 자동으로 보입니다.</p>')(instUse(IE.id))}
+  </div>
+  <div class="ef">${isN?'':'<button type="button" class="btn dng" id="i-del">삭제</button>'}<span class="sp"></span><span class="err" id="i-err"></span><button type="button" class="btn" data-iclose>취소</button><button type="submit" class="btn pri">${isN?'등록':'저장'}</button></div></form>`;
+  $('#i-name').value=IE.name;$('#i-job').value=IE.job;$('#i-org').value=IE.org;$('#i-title').value=IE.title;
+  d.showModal();$('#i-name').focus();
+}
+function saveInst(){
+  const name=$('#i-name').value.trim();if(!name){$('#i-err').textContent='이름을 넣으세요';return $('#i-name').focus()}
+  const x={id:IE.id,name,job:$('#i-job').value.trim(),org:$('#i-org').value.trim(),title:$('#i-title').value.trim()},isN=!instOf(x.id);
+  if(!commit(()=>{const i=S.inst.findIndex(y=>y.id===x.id);if(i<0)S.inst.push(x);else S.inst[i]=x},`${isN?'강사를 등록했습니다':'강사 정보를 저장했습니다'} · ${x.name}`))return;
+  $('#idlg').close();
+  if(IFROM==='staff'&&$('#dlg').open){paintStaff();$('#s-p').value=x.id}
+}
+async function delInst(id){
+  const x=instOf(id);if(!x)return;const u=instUse(id);
+  const v=await ask('강사 삭제',`<p><b>${esc(x.name)}</b>을(를) 명단에서 삭제합니다.</p>${u.length?`<p class="warn">투입된 과정 ${u.length}개(${esc(u.slice(0,3).map(o=>lab(o.c)).join(', '))}${u.length>3?' 외':''})에서 이 사람의 강사·멘토 배정도 함께 지워집니다.</p>`:''}<p class="muted">되돌리기로 복구할 수 있습니다.</p>`,[{t:'취소',v:null},{t:'삭제',v:1,d:1}]);
+  if(!v)return;
+  commit(()=>{S.inst=S.inst.filter(y=>y.id!==id);for(const c of S.courses)if(c.staff?.some(s=>s.p===id))c.staff=c.staff.filter(s=>s.p!==id)},`강사를 삭제했습니다 · ${x.name}`);
+  if($('#idlg').open)$('#idlg').close();
+}
+async function instCSV(inp){
+  const rows=await readCSVFile(inp);if(!rows)return;
+  const{idx,body,err}=csvTable(rows,{name:['이름','성명'],job:['교육직무','직무'],org:['소속'],title:['직책']});
+  if(err)return toast(err);if(idx.name<0)return toast('첫 줄에 ‘이름’ 열이 있어야 합니다. 예시 CSV를 참고하세요.');
+  let add=0,upd=0;const next=S.inst.map(x=>({...x})),seen=new Set();
+  for(const row of body){const g=k=>idx[k]>=0?(row[idx[k]]||'').trim():'';const name=g('name').slice(0,40);if(!name||seen.has(name))continue;seen.add(name);
+    const cur=next.find(y=>y.name===name),vals={job:g('job').slice(0,60),org:g('org').slice(0,60),title:g('title').slice(0,40)};
+    if(cur){let ch=false;for(const k of['job','org','title'])if(vals[k]&&vals[k]!==cur[k]){cur[k]=vals[k];ch=true}if(ch)upd++}
+    else{next.push({id:uid(),name,...vals});add++}}
+  if(!add&&!upd)return toast('새로 등록하거나 바꿀 강사가 없습니다');
+  commit(()=>{S.inst=next},`CSV로 강사 ${add}명 등록${upd?`, ${upd}명 정보 수정`:''}`);
+}
+
+/* ---------- 타임라인: 강의장을 행, 날짜를 가로로 ---------- */
+// 일·주·월·년 단위(하루 폭), 좌우 스크롤로 전체 과정 확인, 막대를 끌어 다른 강의장·날짜로 옮기기, 클릭하면 배정 수정
+const TLZ={d:{px:44,t:'일'},w:{px:14,t:'주'},m:{px:4,t:'월'},y:{px:2,t:'년'}},TLW=150,TLB=30;
+let TL=null,TLD=null,tlLeftN=null,tlSkip=false;
+function tlRows(){
+  const hr=new Set(S.view.hidR),rows=S.rooms.filter(r=>!hr.has(r.id)).map(r=>({col:r,kind:'room'}));
+  if(S.view.online!==false)rows.push(...(LANES.length?LANES:[{id:'ON1',name:'비대면'}]).map(l=>({col:l,kind:'on'})));
+  if(S.view.temp)rows.push(...S.temps.filter(t=>!hr.has(t.id)).map(t=>({col:t,kind:'temp'})));
+  return rows;
+}
+// 한 줄(강의장)에 놓인 과정 구간: 그 강의장에서 이어지는 훈련일끼리 하나의 막대
+function tlSegs(rid){
+  const m=OCC.get(rid);if(!m)return[];
+  const by=new Map(),bad=new Set();
+  for(const[,l]of m){const face=l.filter(e=>!e.d.on);if(face.length>1&&!isT(rid))face.forEach(e=>bad.add(e.c.id+'|'+e.d.n));for(const e of l){let a=by.get(e.c.id);if(!a)by.set(e.c.id,a=[]);a.push(e)}}
+  const segs=[];
+  for(const[,es]of by){es.sort((a,b)=>a.i-b.i);let cur=null;
+    for(const e of es){if(cur&&e.i===cur.li+1){cur.to=e.d.n;cur.li=e.i;cur.days.push(e.d)}else{cur={c:e.c,r:e.r,from:e.d.n,to:e.d.n,li:e.i,days:[e.d],x:false};segs.push(cur)}
+      if(bad.has(e.c.id+'|'+e.d.n))cur.x=true}}
+  segs.sort((a,b)=>a.from-b.from||a.r.start-b.r.start);
+  const ends=[];for(const g of segs){let k=ends.findIndex(t=>t<g.from);if(k<0){k=ends.length;ends.push(0)}ends[k]=g.to;g.lane=k}
+  return{segs,lanes:Math.max(1,ends.length)};
+}
+// 이어지는 비대면 수업일 묶음
+const onRuns=days=>{const o=[];let u=null;for(const d of days){if(d.on){if(u)u.e=d.n;else u={s:d.n,e:d.n}}else if(u){o.push(u);u=null}}if(u)o.push(u);return o};
+function tlRange(){
+  let a=toN(todayS)-45,b=toN(todayS)+120;
+  // 숨긴 과정 기간도 범위에 넣어, 숨기거나 다시 보일 때 축이 흔들리지 않게 합니다
+  for(const c of S.courses){const r=SCH.get(c.id);if(!r)continue;a=Math.min(a,r.start);b=Math.max(b,r.end)}
+  const s=toS(a),e=toS(b);a=toN(s.slice(0,7)+'-01');b=toN(addM(e.slice(0,7),1)+'-01')-1+14;
+  return[a,Math.min(b,a+366*8)];
+}
+function renderTimeline(){
+  const z=TLZ[S.view.tlz]?S.view.tlz:'w',px=TLZ[z].px,wrap=$('#tlw');let[a,b]=tlRange();
+  // 화면보다 짧으면 오른쪽을 채울 만큼 늘립니다
+  $$('#p-timeline input[name=tlz]').forEach(x=>{x.checked=x.value===z});
+  if(TL&&wrap.clientWidth)tlLeftN=TL.a+(wrap.scrollLeft)/TL.px;
+  // 보던 자리가 범위 밖으로 밀리지 않게 앞뒤를 넓힙니다
+  const vw=Math.ceil(((wrap.clientWidth||1200)-TLW)/px)+1;
+  if(tlLeftN!=null){a=Math.min(a,Math.floor(tlLeftN));b=Math.max(b,Math.ceil(tlLeftN)+vw)}
+  b=Math.max(b,a+vw);const W=Math.round((b-a+1)*px);
+  const today=toN(todayS),X=n=>Math.round((n-a)*px);
+  // 머리글: 위 줄(월 또는 연), 아래 줄(일·주·월)
+  let top='',bot='',bg='';
+  const months=[];for(let ym=toS(a).slice(0,7);toN(ym+'-01')<=b;ym=addM(ym,1))months.push(ym);
+  if(z==='y'||z==='m'){
+    const years=[...new Set(months.map(m=>m.slice(0,4)))];
+    for(const y of years){const s=Math.max(a,toN(y+'-01-01')),e=Math.min(b,toN(y+'-12-31'));top+=`<span class="tla" style="left:${X(s)}px;width:${X(e+1)-X(s)}px"><em>${y}년</em></span>`}
+    for(const m of months){const s=Math.max(a,toN(m+'-01')),e=Math.min(b,toN(addM(m,1)+'-01')-1),w=X(e+1)-X(s);bot+=`<span class="tlt" style="left:${X(s)}px;width:${w}px">${w>=26?+m.slice(5)+'월':''}</span>`;bg+=`<i class="tlm" style="left:${X(s)}px"></i>`}
+  }else{
+    for(const m of months){const s=Math.max(a,toN(m+'-01')),e=Math.min(b,toN(addM(m,1)+'-01')-1);top+=`<span class="tla" style="left:${X(s)}px;width:${X(e+1)-X(s)}px"><em>${m.slice(0,4)}년 ${+m.slice(5)}월</em></span>`;bg+=`<i class="tlm" style="left:${X(s)}px"></i>`}
+    for(let n=a;n<=b;n++){const w=dow(n),hol=HOL.has(n),off=w===0||w===6||hol;
+      if(off)bg+=`<i class="tlo${w===6&&!hol?' sat':''}" style="left:${X(n)}px;width:${Math.max(1,X(n+1)-X(n))}px"${hol?` title="${esc(HOL.get(n))}"`:''}></i>`;
+      if(z==='d')bot+=`<span class="tlt d${w===6&&!hol?' sat':off?' sun':''}" style="left:${X(n)}px;width:${px}px">${+toS(n).slice(8)}<small>${WK[w]}</small></span>`;
+      else if(w===1)bot+=`<span class="tlt" style="left:${X(n)}px;width:${px*7}px">${md(n)}</span>`}
+  }
+  bg+=`<i class="tlnow" style="left:${X(today)+Math.round(px/2)}px" title="오늘 ${dot(todayS)}"></i>`;
+  // 줄과 막대
+  const rows=tlRows();let body='',nC=new Set();
+  for(const{col,kind}of rows){
+    const{segs,lanes}=tlSegs(col.id)||{segs:[],lanes:1},h=Math.max(50,lanes*TLB+12),y0=Math.round((h-lanes*TLB)/2)+3;
+    const bars=(segs||[]).map(g=>{nC.add(g.c.id);const c=g.c,x0=X(g.from),w=Math.max(4,X(g.to+1)-x0),st=status(c),rr=g.r,
+        on=(z==='d'||z==='w')&&kind!=='on'?onRuns(g.days).map(u=>`<i class="ton" style="left:${X(u.s)-x0}px;width:${X(u.e+1)-X(u.s)}px"></i>`).join(''):'',
+        pg=st[1]==='st-r'?Math.max(0,Math.min(1,(today-g.from+1)/(g.to-g.from+1))):0,
+        tip=`${c.name}${c.cohort?' '+c.cohort:''}\n${col.name} · ${dot(toS(g.from))} ~ ${dot(toS(g.to))} (${g.days.length}일)\n과정 전체: ${dot(toS(rr.start))} ~ ${dot(toS(rr.end))} (${stay(rr)})\n상태: ${st[0]}${g.x?'\n다른 대면 과정과 겹치는 날이 있습니다':''}${MOVED.has(c.id)?'\n강의장 변경: '+moveText(c,rr):''}\n클릭: 배정 수정 · 끌기: 옮기기 · 오른쪽 버튼: 도구`;
+        return`<div class="tbar${w<30?' nar':''}${stCls(c)}${g.x?' x':''}${kind==='on'||g.days.every(d=>d.on)?' onl':''}${CLIP===c.id?' clip':''}" data-c="${c.id}" style="left:${x0}px;width:${w}px;top:${y0+g.lane*TLB}px;--c:${c.color}" title="${esc(tip)}">${pg?`<i class="tpg" style="width:${(pg*100).toFixed(1)}%"></i>`:''}${on}<span>${esc(lab(c))}${w>170?` <small>${md(g.from)}~${md(g.to)}</small>`:''}</span></div>`}).join('');
+    body+=`<div class="tlr${kind==='temp'?' tmp':kind==='on'?' onr':''}" data-r="${col.id}" style="height:${h}px"><div class="tlrl"><b>${esc(col.name)}</b><small>${kind==='on'?'강의장 없이 진행':kind==='temp'?'임시 편성':esc(rsub(col))||'&nbsp;'}</small></div><div class="tlrt" style="width:${W}px">${bars}</div></div>`;
+  }
+  const hid=S.courses.filter(c=>c.hidden).length;
+  $('#tlInfo').textContent=`강의장 ${rows.filter(r=>r.kind!=='on').length}곳 · 과정 ${nC.size}개${hid?` · 숨긴 과정 ${hid}개는 보이지 않음`:''}`;
+  $('#tl').style.width=(TLW+W)+'px';
+  $('#tl').innerHTML=`<div class="tlh"><div class="tlc0">강의장</div><div class="tlax" style="width:${W}px"><div class="tlr1">${top}</div><div class="tlr2">${bot}</div></div></div><div class="tlbd"><div class="tlbg" style="left:${TLW}px;width:${W}px">${bg}</div>${body||'<p class="emp">강의장이 없습니다.</p>'}</div>`;
+  TL={a,b,px,W,z};
+  const want=tlLeftN==null?today-Math.round(wrap.clientWidth*0.25/px):tlLeftN;
+  wrap.scrollLeft=Math.max(0,(want-a)*px);
+}
+function tlGo(n){if(!TL)return;const w=$('#tlw');w.scrollLeft=Math.max(0,(n-TL.a)*TL.px-(w.clientWidth-TLW)*0.25)}
+function paintTlClip(){$$('#tl .tbar').forEach(b=>b.classList.toggle('clip',b.dataset.c===CLIP))}
+// 포인터 위치 → 날짜·줄
+function tlAt(x,y){
+  if(!TL)return null;const tr=$('#tl .tlrt');if(!tr)return null;
+  const r=tr.getBoundingClientRect(),n=TL.a+Math.floor((x-r.left)/TL.px);
+  // 끌고 있는 막대가 포인터 아래 있어도 줄은 세로 위치로 찾습니다
+  const row=$$('#tl .tlr').find(e=>{const b=e.getBoundingClientRect();return y>=b.top&&y<b.bottom});
+  const rid=row?.dataset.r,col=rid?tlRows().find(o=>o.col.id===rid)?.col:null;
+  return{n:Math.max(TL.a,Math.min(TL.b,n)),col};
+}
+$$('#p-timeline input[name=tlz]').forEach(x=>x.addEventListener('change',()=>{if(TL){const w=$('#tlw');tlLeftN=TL.a+(w.scrollLeft+(w.clientWidth-TLW)*0.25)/TL.px}const v=x.value;S.view.tlz=v;save();TL=null;renderTimeline();
+  // 바꾸기 전 왼쪽 25% 지점의 날짜를 그대로 맞춥니다
+  if(tlLeftN!=null)tlGo(Math.round(tlLeftN))}));
+$('#tlToday').onclick=()=>tlGo(toN(todayS));
+$('#tlNew').onclick=()=>openEditor(null);
+$('#tl').addEventListener('click',e=>{if(tlSkip){tlSkip=false;return}const b=e.target.closest('.tbar');if(b)openEditor(b.dataset.c)});
+$('#tl').addEventListener('contextmenu',e=>{
+  const t=e.target.closest('.tlrt');if(!t||TLD?.on)return;
+  const at=tlAt(e.clientX,e.clientY);if(!at?.col)return;e.preventDefault();
+  const b=e.target.closest('.tbar'),c=b?S.courses.find(x=>x.id===b.dataset.c):null;
+  showToolbox(at.col,at.n,c,e.clientX,e.clientY);
+});
+$('#tl').addEventListener('pointerdown',e=>{
+  if(e.button!==0||e.pointerType==='touch')return;const b=e.target.closest('.tbar');if(!b)return;
+  const c=S.courses.find(x=>x.id===b.dataset.c),at=tlAt(e.clientX,e.clientY);if(!c||!at?.col||!isDate(c.start))return;
+  TLD={c,el:b,n0:at.n,g0:at.col.id,n1:at.n,col1:at.col.id,x:e.clientX,y:e.clientY,on:false};
+});
+addEventListener('pointermove',e=>{
+  if(!TLD)return;
+  if(!TLD.on){if(Math.abs(e.clientX-TLD.x)+Math.abs(e.clientY-TLD.y)<5)return;TLD.on=true;TLD.el.classList.add('drag');$('#tl').classList.add('tdrag');closeCtx()}
+  const at=tlAt(e.clientX,e.clientY);if(at){TLD.n1=at.n;if(at.col)TLD.col1=at.col.id}
+  const p=bdPlan(TLD);TLD.p=p;
+  const rowEl=$(`#tl .tlr[data-r="${CSS.escape(TLD.col1)}"]`),r0=TLD.el.closest('.tlr');
+  const dy=rowEl&&r0?rowEl.getBoundingClientRect().top-r0.getBoundingClientRect().top:0;
+  TLD.el.style.transform=`translate(${(TLD.n1-TLD.n0)*TL.px}px,${dy}px)`;
+  TLD.el.classList.toggle('bad',!!(p.bad||p.cl?.length));
+  let tip=$('#tltip');if(!tip){tip=document.createElement('div');tip.id='tltip';document.body.appendChild(tip)}
+  tip.hidden=false;tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px';
+  tip.textContent=p.bad?p.bad:p.same?'제자리':`${lab(TLD.c)} → ${bdWhere(p.c2,p.r2)} ${md(p.r2.start)}~${md(p.r2.end)}${p.cl.length?` · ${p.cl.length}일 겹침`:''}`;
+});
+function tlEnd(apply){
+  const d=TLD;TLD=null;if(!d)return;$('#tltip')&&($('#tltip').hidden=true);$('#tl').classList.remove('tdrag');
+  if(!d.on)return;tlSkip=true;setTimeout(()=>{tlSkip=false},0);d.el.classList.remove('drag','bad');d.el.style.transform='';
+  if(apply&&d.p&&!d.p.same)bdDrop(d);
+}
+addEventListener('pointerup',()=>tlEnd(true));
+addEventListener('pointercancel',()=>tlEnd(false));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&TLD?.on){e.stopImmediatePropagation();tlEnd(false)}},true);
+
+/* 강사정보 화면 이벤트 */
+$('#tq').addEventListener('input',renderTeachers);
+$('#tsel').onchange=e=>setView('tsort',e.target.value);
+$('#tNew').onclick=()=>openInst(null);
+$('#tCsv').onclick=()=>$('#tFile').click();
+$('#tFile').onchange=e=>instCSV(e.target);
+$('#tSample').onclick=()=>dlText('강사정보_예시.csv',SAMPLE_INST);
+$('#ttb').addEventListener('click',e=>{const u=e.target.closest('[data-uc]');if(u)return openEditor(u.dataset.uc);const tr=e.target.closest('tr[data-i]');if(!tr)return;const id=tr.dataset.i;if(e.target.closest('[data-id]'))return delInst(id);openInst(id)});
+$('#idlg').addEventListener('submit',e=>{e.preventDefault();saveInst()});
+$('#idlg').addEventListener('click',e=>{if(e.target.closest('[data-iclose]'))return $('#idlg').close();if(e.target.closest('#i-del'))return delInst(IE.id)});
+$('#idlg').addEventListener('input',e=>{if(e.target.id!=='i-name')return;const n=e.target.value.trim(),d=S.inst.find(x=>x.name===n&&x.id!==IE.id);$('#i-dup').hidden=!d;if(d)$('#i-dup').textContent=`같은 이름(${n})이 이미 있습니다${d.org?` · ${d.org}`:''}. 다른 사람이면 소속이나 직책으로 구분하세요.`;$('#i-err').textContent=''});
+
+const TABS=['board','timeline','courses','draft','programs','teachers','rooms','setup'];
 function render(){
   build();renderKpi();renderNote();
   $$('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
@@ -1277,6 +1701,8 @@ function render(){
   else if(tab==='courses')renderCourses();
   else if(tab==='draft')renderDraft();
   else if(tab==='rooms')renderRooms();
+  else if(tab==='teachers')renderTeachers();
+  else if(tab==='timeline')renderTimeline();
   else renderSetup();
   paintUndo();
 }
@@ -1409,7 +1835,7 @@ function pushPlan(c2,r2){
   const rooms=new Set(r2.days.filter(d=>!d.on).map(d=>d.rm)),occ=new Map(),moved=new Set([c2.id]);
   const add=r=>{for(const g of segsOf({days:r.days.filter(d=>!d.on)})){let m=occ.get(g.room);if(!m)occ.set(g.room,m=new Map());for(const d of r.days)if(!d.on&&d.rm===g.room&&d.n>=g.a&&d.n<=g.b)m.set(d.n,g.b)}};
   add(r2);
-  const cand=S.courses.filter(x=>x.id!==c2.id&&x.mode!=='online'&&x.room&&!isT(x.room)).map(x=>({x,r:SCH.get(x.id)})).filter(o=>o.r&&o.r.days.some(d=>!d.on&&rooms.has(d.rm))).sort((p,q)=>p.r.start-q.r.start);
+  const cand=S.courses.filter(x=>x.id!==c2.id&&!x.hidden&&x.mode!=='online'&&x.room&&!isT(x.room)).map(x=>({x,r:SCH.get(x.id)})).filter(o=>o.r&&o.r.days.some(d=>!d.on&&rooms.has(d.rm))).sort((p,q)=>p.r.start-q.r.start);
   const moves=[];
   for(const{x,r}of cand){
     let rr=r,k=0;
@@ -1450,12 +1876,12 @@ async function askOverlap(c2,r2,cl,title,verb){
     [{t:'취소',v:null},{t:'덮어쓰기',v:'over',d:1},...(op.ok?[{t:'비대면 변경',v:'online'}]:[]),...(pl.ok?[{t:'뒤로 밀기',v:'push',p:1}]:[])]);
   return{v,ids,cs,pl,op};
 }
-const pushApply=pl=>{for(const m of pl.moves){const t=S.courses.find(x=>x.id===m.c.id);if(t)t.start=toS(m.a1)}};
+const pushApply=pl=>{for(const m of pl.moves){const t=S.courses.find(x=>x.id===m.c.id);if(!t)continue;const r0=SCH.get(t.id);t.start=toS(m.a1);moveStaff(t,r0)}};
 async function bdDrop(b){
   const p=b.p;if(!p||p.same)return;
   if(p.bad)return toast(p.bad);
   const c=b.c,c2=p.c2,r2=p.r2,where=bdWhere(c2,r2),msg=`${lab(c)} → ${where} ${md(r2.start)} 시작`;
-  const apply=(extra,tail='')=>commit(()=>{const t=S.courses.find(x=>x.id===c.id);if(!t)return;t.room=c2.room;t.start=c2.start;t.mvs=c2.mvs;extra?.(t)},msg+tail);
+  const apply=(extra,tail='')=>commit(()=>{const t=S.courses.find(x=>x.id===c.id);if(!t)return;const r0=SCH.get(t.id);t.room=c2.room;t.start=c2.start;t.mvs=c2.mvs;extra?.(t);moveStaff(t,r0)},msg+tail);
   if(!p.cl.length)return apply();
   const{v,ids,cs,pl,op}=await askOverlap(c2,r2,p.cl,'옮길 자리에 다른 과정이 있습니다','놓으면');
   if(v==='over')apply(()=>{S.courses=S.courses.filter(x=>!ids.includes(x.id))},` · 겹친 ${cs.length}개 과정 삭제`);
@@ -1503,7 +1929,7 @@ function pastePlan(src,colId,n){
   const cl=c2.mode!=='online'&&c2.room&&!isT(c2.room)?clash(c2.room,r2,c2.id):[];
   return{c2,r2,cl,where:bdWhere(c2,r2),kept,moved,dropped:Math.max(0,total-kept)};
 }
-function copyCourse(c){CLIP=c.id;markClip();toast(`‘${lab(c)}’ 과정을 복사했습니다 · 붙여넣을 강의장의 날짜 칸에서 오른쪽 버튼을 누르세요`)}
+function copyCourse(c){CLIP=c.id;markClip();paintTlClip();toast(`‘${lab(c)}’ 과정을 복사했습니다 · 붙여넣을 강의장의 날짜 칸에서 오른쪽 버튼을 누르세요`)}
 async function pasteAt(src,colId,n){
   const p=pastePlan(src,colId,n);if(p.bad)return toast(p.bad);
   const{c2,r2}=p,opt=p.kept||p.dropped?` · 휴강·특정일 ${p.kept}개 유지${p.dropped?`, ${p.dropped}개 삭제`:''}`:'';
@@ -1520,7 +1946,12 @@ const ICO={copy:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="tr
   edit:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
   add:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   x:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-  del:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>'};
+  del:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>',
+  hide:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>',
+  show:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'};
+// 이 칸(강의장·날짜)에 걸쳐 있는 감춘 과정들: 툴박스의 ‘감추기 끄기’ 대상
+const hidAt=(col,n)=>S.courses.filter(x=>x.hidden&&SCH.get(x.id)?.days.some(d=>d.n===n&&(isOn(col.id)?x.mode==='online':x.mode!=='online'&&d.rm===col.id)));
+function hideCourse(c){commit(()=>{const t=S.courses.find(x=>x.id===c.id);if(t)t.hidden=true},`${lab(c)} · 숨겼습니다. 정보는 그대로 두고 현황표·타임라인에서 빠집니다 · 같은 자리 오른쪽 버튼 ‘숨김 해제’나 과정 관리 목록 끝 ‘펼치기’에서 다시 보이게 할 수 있습니다`)}
 // 툴박스: 마우스 커서 위치가 툴박스의 왼쪽 위가 되게 엽니다 (화면 끝에 걸리면 보이는 만큼만 안쪽으로 당깁니다)
 function showCtx(x,y,head,items){
   let m=$('#ctx');
@@ -1538,14 +1969,10 @@ function closeCtx(){const m=$('#ctx');if(m&&!m.hidden){m.hidden=true;CTX=null}}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('#ctx'))closeCtx()},true);
 $('#gw').addEventListener('scroll',closeCtx,{passive:true});addEventListener('resize',closeCtx);
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#ctx')&&!$('#ctx').hidden){closeCtx();return}
-  if(CLIP&&!BD&&!document.querySelector('dialog[open]')&&tab==='board'){CLIP=null;markClip();toast('복사를 취소했습니다')}});
-$('#grid').addEventListener('contextmenu',e=>{
-  if(BD?.on)return;
-  const td=e.target.closest('tbody td'),tr=td?.closest('tr[data-n]');if(!tr||td.cellIndex<3)return;
-  const col=curCols[td.cellIndex-3];if(!col||HIDC.has(col.id))return;
-  e.preventDefault();
-  const n=+tr.dataset.n,cid=cidAt(e.target,td),c=cid?S.courses.find(x=>x.id===cid):null;
-  let src=CLIP?S.courses.find(x=>x.id===CLIP):null;if(CLIP&&!src){CLIP=null;markClip()}
+  if(CLIP&&!BD&&!document.querySelector('dialog[open]')&&(tab==='board'||tab==='timeline')){CLIP=null;markClip();paintTlClip();toast('복사를 취소했습니다')}});
+// 오른쪽 버튼 툴박스: 현황표와 타임라인이 함께 씁니다. col 강의장(열·행), n 날짜, c 커서 아래 과정
+function showToolbox(col,n,c,x,y){
+  let src=CLIP?S.courses.find(z=>z.id===CLIP):null;if(CLIP&&!src){CLIP=null;markClip()}
   const r=c&&SCH.get(c.id),p=src?pastePlan(src,col.id,n):null;
   const head=`<b>${esc(col.name)} · ${esc(ymdw(toS(n)))}</b>${c?`<span><i class="sw" style="--c:${c.color}"></i>${esc(lab(c))}${r?` · ${md(r.start)}~${md(r.end)} · ${stay(r)}`:''}</span>`:''}`;
   const items=[
@@ -1556,11 +1983,20 @@ $('#grid').addEventListener('contextmenu',e=>{
     {sep:1},
     c?{ic:'edit',t:'배정 수정',f:()=>openEditor(c.id)}:{ic:'add',t:'여기에 새 과정 배정',f:()=>openEditor(null,isOn(col.id)?{mode:'online',start:toS(n)}:{room:col.id,start:toS(n)})}
   ];
-  if(src)items.push({ic:'x',t:'복사 취소',s:`복사한 과정: ${esc(lab(src))}`,f:()=>{CLIP=null;markClip();toast('복사를 취소했습니다')}});
+  if(src)items.push({ic:'x',t:'복사 취소',s:`복사한 과정: ${esc(lab(src))}`,f:()=>{CLIP=null;markClip();paintTlClip();toast('복사를 취소했습니다')}});
+  // 숨김(이 칸의 과정) · 숨김 해제(이 자리에 걸쳐 있던 숨긴 과정)
+  if(c)items.push({ic:'hide',t:'숨김',s:'정보는 그대로 두고 현황표·타임라인에서 숨깁니다',f:()=>hideCourse(c)});
+  for(const h of hidAt(col,n).slice(0,3))items.push({ic:'show',t:`숨김 해제 · ${esc(lab(h))}`,s:'이 자리에 다시 보이게 합니다',f:()=>unhideCourse(h)});
   // 삭제: 마우스를 올린 과정을 지웁니다 (확인 창을 거치고, 되돌리기로 복구 가능)
   if(c)items.push({sep:1},{ic:'del',t:'삭제',s:`${esc(lab(c))} 과정 전체`,d:1,f:()=>delCourse(c.id).then(ok=>{if(ok&&CLIP===c.id){CLIP=null;markClip()}})});
-  showCtx(e.clientX,e.clientY,head,items);
-
+  showCtx(x,y,head,items);
+}
+$('#grid').addEventListener('contextmenu',e=>{
+  if(BD?.on)return;
+  const td=e.target.closest('tbody td'),tr=td?.closest('tr[data-n]');if(!tr||td.cellIndex<3)return;
+  const col=curCols[td.cellIndex-3];if(!col||HIDC.has(col.id))return;
+  e.preventDefault();
+  const cid=cidAt(e.target,td);showToolbox(col,+tr.dataset.n,cid?S.courses.find(x=>x.id===cid):null,e.clientX,e.clientY);
 });
 $('#grid').addEventListener('pointerdown',e=>{
   if(e.button!==0||e.pointerType==='touch'||e.target.closest('.rz'))return;
@@ -1672,9 +2108,10 @@ addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const
 const dlg=$('#dlg');
 dlg.addEventListener('input',e=>{if(e.target.id==='f-col'){E.color=okColor(e.target.value);paintSw();return}if(e.target.closest('.add'))return;readE();eErr('');updateRes()});
 // 종료일 달력은 시작일부터: 시작일을 고르면 종료일의 최소값을 맞추고, 비었거나 앞서면 시작일로 채웁니다
-dlg.addEventListener('input',e=>{const f=e.target.id;if(f!=='o-from'&&f!=='v-from')return;const t=$(f==='o-from'?'#o-to':'#v-to'),a=e.target.value;t.min=isDate(a)?a:(isDate(E.start)?E.start:'');if(isDate(a)&&(!t.value||t.value<a||t.dataset.auto!=null)){t.value=a;unauto([t.id])}});
+dlg.addEventListener('input',e=>{const f=e.target.id;if(f!=='o-from'&&f!=='v-from'&&f!=='s-from')return;const t=$(f==='o-from'?'#o-to':f==='v-from'?'#v-to':'#s-to'),a=e.target.value;t.min=isDate(a)?a:(isDate(E.start)?E.start:'');if(isDate(a)&&(!t.value||t.value<a||t.dataset.auto!=null)){t.value=a;unauto([t.id])}});
 // 빈 날짜 칸을 누르면 기준 날짜를 미리 넣어 달력이 그 달부터 열리게 합니다 (위 dateBounds 설명 참고)
-dlg.addEventListener('pointerdown',preDate,true);dlg.addEventListener('focusin',preDate);
+dlg.addEventListener('pointerdown',preDate,true);
+dlg.addEventListener('change',e=>{if(e.target.id==='s-file')staffCSV(e.target)});dlg.addEventListener('focusin',preDate);
 dlg.addEventListener('input',e=>{if(e.target.dataset?.auto!=null)unauto([e.target.id])},true);
 dlg.addEventListener('focusout',e=>{const el=e.target;if(el.id==='f-start'&&el.dataset.auto!=null&&el.value===el.dataset.auto){el.value='';unauto(['f-start'])}});
 dlg.addEventListener('change',e=>{if(e.target.id==='f-pid'){applyProgram(e.target.value);readE();updateRes();return}if(e.target.id==='f-cohort'){readE();checkDup();return}if(e.target.name==='f-mode'){readE();paintMode();updateRes();return}if(e.target.id==='f-room'||e.target.id==='f-start'){readE();updateRes();return}if(e.target.id==='v-mode'||e.target.id==='v-end')paintVMode()});
@@ -1686,6 +2123,14 @@ dlg.addEventListener('click',e=>{
   if(b.id==='o-add')return runAdd('o');
   if(b.id==='v-add')return runAdd('v');
   if(b.id==='o-cancel'||b.id==='v-cancel')return cancelEdit();
+  if(b.id==='s-add')return staffAdd();
+  if(b.id==='s-cancel'){SED=null;clearStaffRow();eErr('');return paintStaff()}
+  if(b.dataset.se)return staffEdit(+b.dataset.se);
+  if(b.dataset.sd)return staffDel(+b.dataset.sd);
+  if(b.id==='s-newp')return openInst(null,'staff');
+  if(b.id==='s-csv')return $('#s-file').click();
+  if(b.id==='s-sample')return dlText('강사멘토배정_예시.csv',SAMPLE_STAFF());
+  if(b.id==='e-uncut'){E.total=Math.round((+E.total+ +E.cut)*100)/100;E.cut=0;eErr('');return updateRes()}
   if(b.dataset.oe)return editOff(+b.dataset.oe);
   if(b.dataset.ve)return editOv(+b.dataset.ve);
   if(b.dataset.mve)return editMove(+b.dataset.mve);
