@@ -1,6 +1,6 @@
 // 강의장 사용 관리 · 화면 동작 (index.html 맨 끝에서 불러옵니다)
 // 표를 휴대폰 폭에서 카드처럼 보일 때 각 칸에 열 이름을 붙입니다
-const stackLabels=()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}};
+const stackLabels=()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?.dataset.l??h?.textContent??''}};
 stackLabels();new MutationObserver(stackLabels).observe(document,{childList:true,subtree:true});
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -247,7 +247,7 @@ const byStart=(a,b)=>(SCH.get(a.id)?.start??1e9)-(SCH.get(b.id)?.start??1e9);
 // 되돌리기(U)·다시 실행(RD): 바꾸기 전 상태를 시간 순서로 쌓습니다. 어느 메뉴에서 바꿨는지(tab)와 내용(msg)을 함께 둡니다
 let tab='board';
 const U=[],RD=[];const clearHist=()=>{U.length=0;RD.length=0};
-function canEdit(){if(MODE.db&&MODE.offline){toast('DB에 연결되지 않아 지금은 바꿀 수 없습니다. 연결되면 다시 시도하세요.');return false}return true}
+function canEdit(){if(MODE.db&&MODE.offline){toast('DB에 연결되지 않아 지금은 바꿀 수 없습니다. 연결되면 다시 시도하세요.');return false}if(MODE.db&&MODE.oldApi){toast('서버 파일(src/core.js)이 화면보다 예전 버전이라 지금은 저장할 수 없습니다. 최신 src/core.js와 src/worker.js로 다시 배포하세요.');return false}return true}
 function commit(fn,msg){if(!canEdit()){render();return false}const before=MODE.db?JSON.parse(JSON.stringify(dataOf(S))):null;U.push({s:JSON.stringify(S),msg:msg||'변경',tab});if(U.length>50)U.shift();RD.length=0;fn();save();render();if(before)queue(before);if(msg)toast(msg,true);return true}
 function histGo(from,to,done){
   if(!canEdit())return;if(!from.length)return toast(done==='u'?'되돌릴 작업이 없습니다':'다시 실행할 작업이 없습니다');
@@ -286,6 +286,7 @@ function renderNote(){
   const ex=S.courses.filter(c=>c.ex).length;let h='';
   if(MODE.preview)h+='<span>예시 화면입니다. 바꾼 내용은 어디에도 저장되지 않고 새로고침하면 사라집니다. 실제 사용은 Cloudflare에 배포한 주소에서 하세요.</span>';
   else if(ex)h+=`<span>지금 보이는 과정 ${ex}개는 기능을 보여 주기 위한 예시 일정입니다.</span><button class="btn sm" id="nEx">예시 과정 지우고 시작</button>`;
+  if(MODE.db&&MODE.oldApi)h+='<span class="warn">서버 파일(src/core.js)이 화면 파일보다 예전 버전입니다. 이대로 저장하면 회의실 구분·회의실 예약·강사 순서가 사라지므로 저장을 막아 두었습니다. 최신 <b>src/core.js</b>와 <b>src/worker.js</b>로 다시 배포하세요.</span>';
   if(MODE.db&&MODE.offline)h+=`<span class="warn">DB에 연결되지 않아 읽기 전용입니다.${MODE.pending?` 아직 저장하지 못한 변경 ${opsCount(MODE.pending.ops)}건은 연결되면 자동으로 저장됩니다. 그 전에 창을 닫으면 사라집니다.`:' 연결되면 다시 바꿀 수 있습니다.'}</span><button class="btn sm" id="nRetry">다시 연결</button>`;
   if(MODE.localLeft)h+=MODE.db?`<span>이 브라우저에 예전 버전이 저장해 둔 과정 ${MODE.localLeft}개가 있습니다. DB에는 없는 과정입니다.</span><button class="btn sm" id="nLocAdd">DB에 추가</button><button class="btn sm" id="nLocCopy">내용 복사</button><button class="btn sm dng" id="nLocDel">브라우저에서 지우기</button>`
     :`<span>이 브라우저에 예전 버전이 저장해 둔 과정 ${MODE.localLeft}개가 있습니다. DB로 옮기려면 백업 파일로 받은 뒤 Cloudflare 화면에서 ‘백업 불러오기 → 없는 과정만 추가’를 쓰세요.</span><button class="btn sm dlo" id="nLocSave">백업 파일 저장</button><button class="btn sm" id="nLocCopy">내용 복사</button><button class="btn sm dng" id="nLocDel">브라우저에서 지우기</button>`;
@@ -791,6 +792,53 @@ async function bulk(tid,rid){
 
 /* ---------- rooms ---------- */
 let editRoom=null;
+// ── 목록 정렬(머리글 버튼)과 끌어서 순서 바꾸기: 강사정보·시설 정보 공용 ──
+// 정렬 상태는 이 기기에만 저장(S.view[key] = {k 항목, d 1 오름·-1 내림}), k가 비면 '사용자 순서'(끌어서 정한 순서, DB에 저장)
+const SORTK={isrt:['name','job','org','title','use'],rsrt:['kind','name','cap','area','ho','use']};
+const sortOf=key=>{const v=S.view[key];return v&&SORTK[key]?.includes(v.k)?{k:v.k,d:v.d===-1?-1:1}:{k:'',d:1}};
+function sortClick(key,k){const v=sortOf(key);S.view[key]=v.k!==k?{k,d:1}:v.d===1?{k,d:-1}:{k:'',d:1};save();render()}
+// 빈 값은 방향과 상관없이 맨 뒤, 같으면 원래 순서
+function sortBy(list,get,d){return list.map((x,i)=>[x,get(x),i]).sort((p,q)=>{const ea=p[1]===''||p[1]==null,eb=q[1]===''||q[1]==null;if(ea||eb)return ea===eb?p[2]-q[2]:ea?1:-1;
+  const c=typeof p[1]==='number'&&typeof q[1]==='number'?p[1]-q[1]:String(p[1]).localeCompare(String(q[1]),'ko',{numeric:true});return c*d||p[2]-q[2]}).map(p=>p[0])}
+const thSort=(key,k,label,cls='')=>{const v=sortOf(key),on=v.k===k;return`<th${cls?` class="${cls}"`:''} data-l="${label}" aria-sort="${on?(v.d>0?'ascending':'descending'):'none'}"><button type="button" class="sb${on?' on':''}" data-sk="${k}" title="${label}${on?(v.d>0?' · 다시 누르면 내림차순':' · 다시 누르면 사용자 순서'):' 순으로 정렬'}">${label}<i class="si" aria-hidden="true">${on?(v.d>0?'▲':'▼'):'↕'}</i></button></th>`};
+// 휴대폰(머리글이 안 보일 때)용 정렬 선택
+const sortSelect=(key,cols)=>{const v=sortOf(key);return`<option value="">사용자 순서</option>`+cols.flatMap(([k,l])=>[`<option value="${k}:1"${v.k===k&&v.d>0?' selected':''}>${l} ↑</option>`,`<option value="${k}:-1"${v.k===k&&v.d<0?' selected':''}>${l} ↓</option>`]).join('')};
+function sortBar(el,key,cols,what){
+  const v=sortOf(key),l=cols.find(c=>c[0]===v.k)?.[1];
+  el.innerHTML=v.k?`<span><b>${l}</b> ${v.d>0?'오름차순':'내림차순'}으로 보는 중입니다. 순서를 직접 바꾸려면 사용자 순서로 돌아가세요.</span><span class="sp"></span><button type="button" class="btn sm" data-sapply>이 순서를 ${what} 순서로 저장</button><button type="button" class="btn sm" data-sreset>사용자 순서로</button>`
+    :`<span class="muted"><b class="dhi">⠿</b> 손잡이를 끌어<span class="onpc">(또는 누른 뒤 ↑↓ 키)</span> 순서를 바꿉니다. <span class="onpc">머리글을 누르면 그 항목으로 정렬합니다.</span><span class="onmo">정렬은 오른쪽에서 고르세요.</span></span>`;
+  el.classList.toggle('on',!!v.k);
+}
+const dhBtn=name=>`<button type="button" class="dh" data-dh aria-label="${esc(name)} 순서 옮기기 (위·아래 화살표)" title="끌어서 순서 바꾸기"></button>`;
+// tbody에서 손잡이(data-dh)로 줄을 끌어 옮깁니다. attr: 줄 ID 속성, group: 같은 묶음끼리만, move(id, 대상 id, 뒤에 놓기)
+let LDR=null,LFOC=null;
+// 키보드로 옮긴 뒤 다시 그려도(저장 응답 포함) 손잡이에 포커스를 돌려 둡니다. 다른 곳을 누르면 그만둡니다
+function refocus(){if(!LFOC)return;const el=document.querySelector(LFOC),a=document.activeElement;if(el&&(!a||a===document.body||!a.isConnected))el.focus()}
+addEventListener('pointerdown',()=>{LFOC=null},true);
+function dragRows(tb,{attr,group,move}){
+  const rows=()=>[...tb.querySelectorAll(`tr[${attr}]`)].filter(t=>t.querySelector('[data-dh]'));
+  tb.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-dh]');if(!h||e.button>0)return;const tr=h.closest(`tr[${attr}]`);if(!tr)return;e.preventDefault();
+    LDR={tb,attr,group,move,rows,tr,g:group?group(tr):'',y:e.clientY,on:false,tgt:null,after:false}});
+  tb.addEventListener('keydown',e=>{const h=e.target.closest('[data-dh]');if(!h||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();
+    const tr=h.closest(`tr[${attr}]`),g=group?group(tr):'',sib=rows().filter(t=>!group||group(t)===g),i=sib.indexOf(tr),j=i+(e.key==='ArrowUp'?-1:1);
+    if(j<0||j>=sib.length)return;const id=tr.getAttribute(attr);LFOC=`#${tb.id} tr[${attr}="${CSS.escape(id)}"] [data-dh]`;move(id,sib[j].getAttribute(attr),e.key==='ArrowDown');refocus()});
+}
+addEventListener('pointermove',e=>{
+  const d=LDR;if(!d)return;
+  if(!d.on){if(Math.abs(e.clientY-d.y)<4)return;d.on=true;d.tr.classList.add('ldrag');document.body.classList.add('ldragging')}
+  e.preventDefault();
+  const sc=d.tb.closest('.sc');if(sc){const r=sc.getBoundingClientRect();if(e.clientY<r.top+56)sc.scrollTop-=16;else if(e.clientY>r.bottom-56)sc.scrollTop+=16}
+  let tgt=null,after=false;
+  for(const t of d.rows()){if(t===d.tr||(d.group&&d.group(t)!==d.g))continue;const b=t.getBoundingClientRect();tgt=t;if(e.clientY<b.top+b.height/2){after=false;break}after=true}
+  if(tgt!==d.tgt||after!==d.after){d.tb.querySelectorAll('.dropb,.dropa').forEach(t=>t.classList.remove('dropb','dropa'));if(tgt)tgt.classList.add(after?'dropa':'dropb');d.tgt=tgt;d.after=after}
+},{passive:false});
+function ldrEnd(apply){const d=LDR;LDR=null;if(!d||!d.on)return;d.tb.querySelectorAll('.dropb,.dropa,.ldrag').forEach(t=>t.classList.remove('dropb','dropa','ldrag'));document.body.classList.remove('ldragging');
+  if(apply&&d.tgt)d.move(d.tr.getAttribute(d.attr),d.tgt.getAttribute(d.attr),d.after)}
+addEventListener('pointerup',()=>ldrEnd(true));addEventListener('pointercancel',()=>ldrEnd(false));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&LDR?.on){e.stopImmediatePropagation();ldrEnd(false)}},true);
+// 배열 a에서 id를 대상 앞(뒤)으로 옮김
+function moveIn(a,id,tid,after){const i=a.findIndex(x=>x.id===id);if(i<0||id===tid)return false;const[x]=a.splice(i,1);let j=a.findIndex(y=>y.id===tid);if(j<0){a.splice(i,0,x);return false}a.splice(j+(after?1:0),0,x);return true}
+
 function roomUse(id){let run=0,plan=0,end=0;for(const c of S.courses){const r=SCH.get(c.id);if(c.hidden)continue;if(c.room!==id&&!(r&&c.mode!=='online'&&r.days.some(d=>d.rm===id)))continue;if(!r)continue;if(r.end<TODAY)end++;else if(r.start>TODAY)plan++;else run++}return{run,plan,end}}
 // ── 시설 정보: 구분(강의실·회의실)별 목록. 강의실은 S.rooms, 회의실은 S.meets에 둡니다 ──
 const KIND={room:'강의실',meet:'회의실'};
@@ -803,15 +851,24 @@ function facUseText(id,k){
 }
 // 강의실 → 회의실로 바꾸면 안 되는 경우(배정 과정), 회의실 → 강의실로 바꾸면 안 되는 경우(예약)
 const roomCourses=id=>S.courses.filter(c=>c.room===id||c.mvs.some(m=>m.room===id));
+const RCOLS=[['kind','구분'],['name','시설 이름'],['cap','정원'],['area','면적(㎡)'],['ho','호실'],['use','사용 현황']];
+const RVAL={kind:(r,k)=>KIND[k],name:r=>r.name,cap:r=>r.cap===''?'':+r.cap,area:r=>r.area===''?'':+r.area,ho:r=>r.ho,use:(r,k)=>{const u=k==='meet'?meetUse(r.id):roomUse(r.id);return u.run+u.plan}};
+// 정렬한 순서를 목록 순서(DB의 sort_order)로 저장
+function facApplySort(){const sv=sortOf('rsrt');if(!sv.k)return;S.view.rsrt={k:'',d:1};
+  commit(()=>{for(const k of['room','meet']){const a=facArr(k),vis=sortBy(a.filter(r=>!r.hidden),r=>RVAL[sv.k](r,k),sv.d);a.splice(0,a.length,...vis,...a.filter(r=>r.hidden))}},'정렬한 순서를 시설 목록 순서로 저장했습니다')}
 function renderRooms(){
   const all=[...S.rooms,...S.meets],cap=all.reduce((a,r)=>a+(+r.cap||0),0),area=all.reduce((a,r)=>a+(+r.area||0),0);
   $('#rsum').innerHTML=`<div><b>${S.rooms.length}</b><span>강의실</span></div><div><b>${S.meets.length}</b><span>회의실</span></div><div><b>${cap}</b><span>총 정원(명)</span></div><div><b>${fh(area)}</b><span>총 면적(㎡)</span></div>`;
+  const sv=sortOf('rsrt'),man=!sv.k;
+  $('#rth').innerHTML=`<tr><th class="num" data-l="순서">순서</th>${RCOLS.map(([k,l])=>thSort('rsrt',k,l,k==='cap'||k==='area'?'num':'')).join('')}<th data-l=""></th></tr>`;
+  $('#rsort').innerHTML=sortSelect('rsrt',RCOLS);sortBar($('#rsb'),'rsrt',RCOLS,'시설');
   const rtr=(r,k,i,last)=>{const use=facUseText(r.id,k),kc=`<span class="kch k-${k}">${KIND[k]}</span>`;
     if(r.id===editRoom)return`<tr class="edit${r.hidden?' hid':''}" data-r="${r.id}" data-k="${k}"><td class="num">${r.hidden?'—':i+1}</td><td><select id="re-kind" aria-label="구분"><option value="room"${k==='room'?' selected':''}>강의실</option><option value="meet"${k==='meet'?' selected':''}>회의실</option></select></td><td><input id="re-name" value="${esc(r.name)}" aria-label="시설 이름" autocomplete="off"></td><td class="num"><input id="re-cap" type="number" min="0" step="1" inputmode="numeric" value="${esc(r.cap)}" aria-label="정원"></td><td class="num"><input id="re-area" type="number" min="0" step="0.1" inputmode="decimal" value="${esc(r.area)}" aria-label="면적"></td><td><input id="re-ho" value="${esc(r.ho)}" aria-label="호실" autocomplete="off"></td><td class="muted">${use}</td><td class="act"><button class="btn sm" data-rc>취소</button><button class="btn sm pri" data-rs>저장</button></td></tr>`;
-    return`<tr data-r="${r.id}" data-k="${k}"${r.hidden?' class="hid"':''}><td class="num">${r.hidden?'—':i+1}</td><td>${kc}</td><td><b>${esc(r.name)}</b></td><td class="num">${r.cap!==''?r.cap+'명':'—'}</td><td class="num">${r.area!==''?fh(r.area):'—'}</td><td>${esc(r.ho)||'—'}</td><td class="muted">${use}</td><td class="act"><button class="btn sm mv" data-up aria-label="${esc(r.name)} 위로"${!r.hidden&&i?'':' disabled'}>&#9650;</button><button class="btn sm mv" data-dn aria-label="${esc(r.name)} 아래로"${!r.hidden&&i<last?'':' disabled'}>&#9660;</button><button class="btn sm" data-re>수정</button>${hideBtn(r,r.name)}<button class="btn sm dng" data-rd>삭제</button></td></tr>`;
+    return`<tr data-r="${r.id}" data-k="${k}"${r.hidden?' class="hid"':''}><td class="num">${man&&!r.hidden?dhBtn(r.name):''}${r.hidden?'—':i+1}</td><td>${kc}</td><td><b>${esc(r.name)}</b></td><td class="num">${r.cap!==''?r.cap+'명':'—'}</td><td class="num">${r.area!==''?fh(r.area):'—'}</td><td>${esc(r.ho)||'—'}</td><td class="muted">${use}</td><td class="act">${man?`<button class="btn sm mv" data-up aria-label="${esc(r.name)} 위로"${!r.hidden&&i?'':' disabled'}>&#9650;</button><button class="btn sm mv" data-dn aria-label="${esc(r.name)} 아래로"${!r.hidden&&i<last?'':' disabled'}>&#9660;</button>`:''}<button class="btn sm" data-re>수정</button>${hideBtn(r,r.name)}<button class="btn sm dng" data-rd>삭제</button></td></tr>`;
   };
   let h='',hid=[];
-  for(const k of['room','meet']){const arr=facArr(k),vis=arr.filter(r=>!r.hidden);hid.push(...arr.filter(r=>r.hidden).map(r=>[r,k]));
+  const groups=sv.k==='kind'&&sv.d<0?['meet','room']:['room','meet'];
+  for(const k of groups){const arr=facArr(k),vis0=arr.filter(r=>!r.hidden),vis=sv.k&&sv.k!=='kind'?sortBy(vis0,r=>RVAL[sv.k](r,k),sv.d):vis0;hid.push(...arr.filter(r=>r.hidden).map(r=>[r,k]));
     if(k==='meet'&&!arr.length){h+=`<tr class="kgap"><td colspan="8" class="emp">회의실이 없습니다. 위에서 구분을 ‘회의실’로 골라 추가하거나, 강의실의 ‘수정’에서 구분을 바꾸면 ‘회의실 현황표’와 ‘회의실 관리’에서 예약할 수 있습니다.</td></tr>`;continue}
     h+=vis.map((r,i)=>rtr(r,k,i,vis.length-1)).join('')}
   $('#rtb').innerHTML=(all.length?h:`<tr><td colspan="8" class="emp">등록된 시설이 없습니다. 위에서 시설을 추가하세요.</td></tr>`)+hidRow(hid.length,'r','시설',8)+(SHOWH.r?hid.map(([r,k])=>rtr(r,k,0,0)).join(''):'');
@@ -1243,7 +1300,7 @@ const OPKEY={rooms:'id',programs:'id',courses:'id',holidays:'d',inst:'id',books:
 // 키 순서와 상관없이 같은 내용이면 같은 문자열이 되도록 비교합니다
 const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((a,y)=>(a[y]=x[y],a),{}):x);
 function roomRows(s){return[...s.rooms.map((r,i)=>({id:r.id,kind:'room',name:r.name,cap:r.cap,area:r.area,ho:r.ho,sort:i,hidden:!!r.hidden})),...s.temps.map((t,i)=>({id:t.id,kind:'temp',name:t.name,cap:'',area:'',ho:'',sort:i,hidden:false})),...(s.meets||[]).map((r,i)=>({id:r.id,kind:'meeting',name:r.name,cap:r.cap,area:r.area,ho:r.ho,sort:i,hidden:!!r.hidden}))]}
-const rowsOf=(s,t)=>t==='rooms'?roomRows(s):t==='programs'?s.programs:t==='courses'?s.courses:t==='inst'?(s.inst||[]):t==='books'?(s.books||[]):s.holidays;
+const rowsOf=(s,t)=>t==='rooms'?roomRows(s):t==='programs'?s.programs:t==='courses'?s.courses:t==='inst'?(s.inst||[]).map((x,i)=>({...x,sort:i})):t==='books'?(s.books||[]):s.holidays;
 function diffList(a,b,key,out){const A=new Map(a.map(x=>[x[key],canon(x)]));const B=new Set();for(const x of b){B.add(x[key]);if(A.get(x[key])!==canon(x))out.upsert.push(x)}for(const k of A.keys())if(!B.has(k))out.delete.push(k)}
 const emptyOps=()=>Object.fromEntries(Object.keys(OPKEY).map(t=>[t,{upsert:[],delete:[]}]));
 const emptyBase=()=>Object.fromEntries(Object.keys(OPKEY).map(t=>[t,{}]));
@@ -1288,7 +1345,9 @@ async function api(path,opt={}){
     return d;
   }finally{clearTimeout(t)}
 }
-function applyServer(st){MODE.rev=st.revision;S=norm({...st,v:4,view:S.view});save()}
+// 서버(src/core.js)가 화면보다 예전 버전이면 새 항목(회의실 구분·예약·강사 순서)을 모르고 버리므로 저장을 막습니다
+const API_NEED=10;
+function applyServer(st){MODE.rev=st.revision;MODE.oldApi=(+st.api||0)<API_NEED;S=norm({...st,v:4,view:S.view});save()}
 function setSync(st,err){MODE.status=st;MODE.err=err||'';if(st==='saved'){const d=new Date();MODE.at=pad(d.getHours())+':'+pad(d.getMinutes())}const b=$('#sync');if(!b)return;
   const t={preview:'예시 화면 · 저장 안 됨',saving:'DB에 저장 중…',saved:'DB 저장됨 · '+MODE.at,error:'저장 안 됨 · 다시 시도',offline:'연결 끊김 · 읽기 전용'}[st]||'';
   b.textContent=t;b.className='sync s-'+st;b.title=st==='error'||st==='offline'?MODE.err:st==='preview'?'NeonDB에 연결되지 않은 예시 화면이라 아무것도 저장되지 않습니다':'NeonDB에 저장됩니다. 다른 사람이 바꾼 내용은 1분마다 불러옵니다.'}
@@ -1530,16 +1589,21 @@ function instUse(id){ // [{c,r,sum:[...]}]
   for(const c of S.courses){if(!(c.staff||[]).some(s=>s.p===id))continue;const r=SCH.get(c.id);const sum=staffSum(c,r).filter(x=>x.p===id);out.push({c,r,sum})}
   return out.sort((a,b)=>(a.r?.start??1e9)-(b.r?.start??1e9));
 }
+const TCOLS=[['name','이름'],['job','교육직무'],['org','소속'],['title','직책'],['use','투입 과정 현황']];
+const instHours=u=>u.reduce((t,o)=>t+o.sum.reduce((a,s)=>a+s.h,0),0);
+function instApplySort(){const sv=sortOf('isrt');if(!sv.k)return;const U=new Map(S.inst.map(x=>[x.id,instUse(x.id)]));S.view.isrt={k:'',d:1};
+  commit(()=>{S.inst=sortBy(S.inst,x=>sv.k==='use'?instHours(U.get(x.id))||'':x[sv.k],sv.d)},'정렬한 순서를 강사 목록 순서로 저장했습니다')}
 function renderTeachers(){
-  const q=$('#tq').value.trim().toLowerCase(),k=S.view.tsort||'name';
-  const all=[...S.inst].sort((a,b)=>String(a[k]||'').localeCompare(String(b[k]||''),'ko')||a.name.localeCompare(b.name,'ko'));
+  const q=$('#tq').value.trim().toLowerCase(),sv=sortOf('isrt'),man=!sv.k,U=new Map(S.inst.map(x=>[x.id,instUse(x.id)]));
+  $('#tth').innerHTML=`<tr>${TCOLS.map(([k,l])=>thSort('isrt',k,l)).join('')}<th data-l=""></th></tr>`;
+  $('#tsort').innerHTML=sortSelect('isrt',TCOLS);sortBar($('#tsb'),'isrt',TCOLS,'강사');
+  const all=man?[...S.inst]:sortBy(S.inst,x=>sv.k==='use'?instHours(U.get(x.id))||'':x[sv.k],sv.d);
   const rows=all.filter(x=>!q||[x.name,x.job,x.org,x.title].some(v=>String(v).toLowerCase().includes(q)));
-  $('#ttb').innerHTML=rows.length?rows.map(x=>{const u=instUse(x.id),hrs=u.reduce((t,o)=>t+o.sum.reduce((a,s)=>a+s.h,0),0);
-    return`<tr data-i="${x.id}"><td><b>${esc(x.name)}</b></td><td>${esc(x.job)||'—'}</td><td>${esc(x.org)||'—'}</td><td>${esc(x.title)||'—'}</td>
+  $('#ttb').innerHTML=rows.length?rows.map(x=>{const u=U.get(x.id),hrs=instHours(u);
+    return`<tr data-i="${x.id}"><td>${man?dhBtn(x.name):''}<b>${esc(x.name)}</b></td><td>${esc(x.job)||'—'}</td><td>${esc(x.org)||'—'}</td><td>${esc(x.title)||'—'}</td>
     <td class="use">${u.length?`<div class="uses">${u.map(o=>`<button type="button" class="use1${o.c.hidden?' hid':''}" data-uc="${o.c.id}" style="--c:${o.c.color}"><span class="cd"></span><b>${esc(lab(o.c))}</b><small>${o.sum.length?o.sum.map(s=>`${ROLE[s.r]} ${fh(s.h)}시간`).join(' · ')+` · ${md(Math.min(...o.sum.map(s=>s.from)))}~${md(Math.max(...o.sum.map(s=>s.to)))}`:'기간 밖'}${o.c.hidden?' · 숨김':''}</small></button>`).join('')}</div><small class="muted">${u.length}개 과정 · 합계 ${fh(hrs)}시간</small>`:'<span class="muted">투입 없음</span>'}</td>
     <td class="act nw"><button type="button" class="btn sm" data-ie>수정</button> <button type="button" class="btn sm dng" data-id>삭제</button></td></tr>`}).join(''):`<tr><td colspan="6" class="emp">${S.inst.length?'검색 결과가 없습니다.':'등록된 강사가 없습니다. ‘+ 강사 등록’으로 한 명씩 넣거나, <button type="button" class="lnk" data-tsample>예시 CSV 내려받기</button>로 받은 파일을 채워 ‘CSV로 등록’하세요.'}</td></tr>`;
   $('#tcount').textContent=`${rows.length}명 / 전체 ${S.inst.length}명`;
-  $('#tsel').value=k;
 }
 let IE=null,IFROM=null;
 function openInst(id,from){
@@ -1804,7 +1868,14 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&TLD?.on){e.stopImmediateProp
 
 /* 강사정보 화면 이벤트 */
 $('#tq').addEventListener('input',renderTeachers);
-$('#tsel').onchange=e=>setView('tsort',e.target.value);
+// 정렬 머리글·휴대폰 정렬 선택·정렬 줄 버튼, 끌어서 순서 바꾸기
+for(const[key,th,sel,bar,apply]of[['isrt','#tth','#tsort','#tsb',()=>instApplySort()],['rsrt','#rth','#rsort','#rsb',()=>facApplySort()]]){
+  $(th).addEventListener('click',e=>{const b=e.target.closest('[data-sk]');if(b)sortClick(key,b.dataset.sk)});
+  $(sel).onchange=e=>{const[k,d]=e.target.value.split(':');S.view[key]=k?{k,d:+d===-1?-1:1}:{k:'',d:1};save();render()};
+  $(bar).addEventListener('click',e=>{if(e.target.closest('[data-sapply]'))apply();else if(e.target.closest('[data-sreset]')){S.view[key]={k:'',d:1};save();render()}});
+}
+dragRows($('#ttb'),{attr:'data-i',move:(id,tid,after)=>{const a=[...S.inst];if(!moveIn(a,id,tid,after))return;commit(()=>{S.inst=a},`${iname(id)} · 순서를 바꿨습니다`)}});
+dragRows($('#rtb'),{attr:'data-r',group:t=>t.dataset.k,move:(id,tid,after)=>{const f=facOf(id);if(!f)return;const a=[...facArr(f.k)];if(!moveIn(a,id,tid,after))return;commit(()=>{const A=facArr(f.k);A.splice(0,A.length,...a)},`${f.r.name} · 순서를 바꿨습니다`)}});
 $('#tNew').onclick=()=>openInst(null);
 $('#tCsv').onclick=()=>$('#tFile').click();
 $('#tFile').onchange=e=>instCSV(e.target);
@@ -2062,6 +2133,7 @@ function render(){
   else if(tab==='mboard')renderMBoard();
   else if(tab==='meetings')renderMeetings();
   else renderSetup();
+  refocus();
   paintUndo();
 }
 function route(){if(!booted)return;const h=location.hash.slice(1);tab=TABS.includes(h)?h:'board';if(!FS_TABS.has(tab))setFull(false);render()}
