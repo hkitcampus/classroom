@@ -1,305 +1,134 @@
-// 강의장 사용 관리 API 핵심 로직
-// DB 드라이버와 무관하게 쓰도록, 쿼리를 {text, params} 객체로 만들고
-// run(queries) 가 하나의 트랜잭션으로 실행해 각 쿼리의 행 배열을 돌려준다고 가정합니다.
+// Cloudflare Worker: /api/* 요청은 NeonDB로, 나머지는 public/ 폴더의 화면 파일로 보냅니다.
+// 필요한 환경변수 (Cloudflare > Workers & Pages > 이 Worker > Settings > Variables and Secrets 에 Secret으로 추가 후 Deploy):
+//   DATABASE_URL  Neon 연결 문자열
+//   APP_KEY       선택. 넣으면 화면에서 이 접속 키를 입력해야 데이터에 접근할 수 있습니다
+// 주의: Settings > Build 안의 "Build variables and secrets"는 빌드할 때만 쓰이고 실행 중인 Worker에는 전달되지 않습니다.
+import { neon } from '@neondatabase/serverless';
+import { handleApi } from './core.js';
 
-const LIMIT = { rooms: 300, programs: 3000, courses: 5000, holidays: 3000, days: 500, inst: 3000, staff: 3000 };
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
 
-class ApiError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+const MISSING_DB =
+  '실행 중인 Worker에 DATABASE_URL 값이 없습니다. Cloudflare > Workers & Pages > 이 Worker > Settings > ' +
+  'Variables and Secrets 에서 Secret으로 추가하고 Deploy를 누르세요. ' +
+  'Settings > Build 안의 Build variables and secrets 에 넣은 값은 실행 중에는 쓰이지 않습니다.';
+
+// 연결 문자열을 붙여넣을 때 흔히 섞이는 따옴표·공백·"psql " 접두어를 걷어냅니다
+function cleanUrl(v) {
+  return String(v || '').trim().replace(/^psql\s+/i, '').replace(/^['"]|['"]$/g, '').trim();
+}
+const urlLooksRight = (u) => /^postgres(ql)?:\/\/[^\s@]+@[^\s/]+\/[^\s?]+/.test(u);
+const BAD_URL = 'DATABASE_URL 형식이 올바르지 않습니다. Neon의 Connect 화면에 나오는 postgresql:// 로 시작하는 연결 문자열 전체를 넣으세요.';
+// 오류 메시지에 연결 문자열(비밀번호 포함)이 섞여 나가지 않도록 가립니다
+function redact(msg, url) {
+  let m = String(msg || '');
+  if (url) m = m.split(url).join('***');
+  return m.replace(/postgres(ql)?:\/\/\S+/gi, '***').replace(/\(connection string:[^)]*\)/gi, '').trim();
 }
 
-const isId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(v);
-const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
-const text = (v, max) => String(v ?? '').slice(0, max);
-const numOrNull = (v) => (v === '' || v === null || v === undefined || !Number.isFinite(+v) ? null : +v);
-const list = (v, max, what) => {
-  if (v === undefined || v === null) return [];
-  if (!Array.isArray(v)) throw new ApiError(400, `${what} 형식이 올바르지 않습니다`);
-  if (v.length > max) throw new ApiError(413, `${what}이(가) 너무 많습니다 (최대 ${max}개)`);
-  return v;
-};
-const bad = (what) => { throw new ApiError(400, `${what} 값이 올바르지 않습니다`); };
-// 같은 키가 여러 번 오면 마지막 것만 남깁니다 (ON CONFLICT 오류 방지)
-const lastByKey = (items, key) => [...new Map(items.map((x) => [x[key], x])).values()];
+// 접속 키를 시간 차이 없이 비교합니다
+async function sameKey(a, b) {
+  const enc = new TextEncoder();
+  const [x, y] = await Promise.all([crypto.subtle.digest('SHA-256', enc.encode(a)), crypto.subtle.digest('SHA-256', enc.encode(b))]);
+  const u = new Uint8Array(x), v = new Uint8Array(y);
+  let diff = 0;
+  for (let i = 0; i < u.length; i++) diff |= u[i] ^ v[i];
+  return diff === 0;
+}
 
-const STATE_QUERIES = [
-  { text: 'SELECT revision::int AS revision FROM app_meta WHERE id = 1' },
-  { text: 'SELECT id, kind, name, capacity::float8 AS cap, area::float8 AS area, room_no AS ho, hidden FROM rooms ORDER BY kind, sort_order, id' },
-  { text: 'SELECT id, code, business AS biz, name, short_name AS short, total_hours::float8 AS total, unit_price AS price, is_sample AS ex, hidden FROM programs ORDER BY code, name, id' },
-  { text: "SELECT id, coalesce(program_id, '') AS pid, name, short_name AS short, cohort, total_hours::float8 AS total, daily_hours::float8 AS daily, color, coalesce(room_id, '') AS room, coalesce(start_date::text, '') AS start, memo, is_sample AS ex, delivery AS mode, trainees, hidden, cut_hours::float8 AS cut FROM courses ORDER BY created_at, id" },
-  { text: 'SELECT course_id AS c, day::text AS d, memo AS m FROM course_off_days ORDER BY day' },
-  { text: 'SELECT course_id AS c, day::text AS d, hours::float8 AS h, memo AS m, delivery AS mode FROM course_hour_overrides ORDER BY day' },
-  { text: 'SELECT day::text AS d, name AS n FROM holidays ORDER BY day' },
-  { text: "SELECT course_id AS c, start_day::text AS d, coalesce(end_day::text, '') AS e, room_id AS room, memo AS m FROM course_room_moves ORDER BY start_day" },
-  { text: 'SELECT id, name, job, org, title FROM instructors ORDER BY name, id' },
-  { text: "SELECT course_id AS c, day::text AS d, instructor_id AS p, CASE WHEN role = 'mentor' THEN 'm' ELSE 't' END AS r, hours::float8 AS h FROM course_staff ORDER BY day, role, instructor_id" },
-];
-
-export function shapeState([meta, rooms, programs, courses, offs, ovs, holidays, mvs = [], inst = [], staff = []]) {
-  const byId = new Map(courses.map((c) => [c.id, { ...c, offs: [], ovs: [], mvs: [], staff: [] }]));
-  for (const o of staff) byId.get(o.c)?.staff.push({ d: o.d, p: o.p, r: o.r, h: o.h });
-  for (const o of offs) byId.get(o.c)?.offs.push({ d: o.d, m: o.m });
-  for (const o of ovs) byId.get(o.c)?.ovs.push({ d: o.d, h: o.h, m: o.m, mode: o.mode });
-  for (const o of mvs) byId.get(o.c)?.mvs.push({ d: o.d, to: o.e, room: o.room, m: o.m });
-  return {
-    revision: meta[0]?.revision ?? 0,
-    rooms: rooms.filter((r) => r.kind === 'room').map((r) => ({ id: r.id, name: r.name, cap: r.cap ?? '', area: r.area ?? '', ho: r.ho, hidden: !!r.hidden })),
-    temps: rooms.filter((r) => r.kind === 'temp').map((r) => ({ id: r.id, name: r.name })),
-    programs: programs.map((p) => ({ ...p, price: p.price ?? null })),
-    courses: [...byId.values()],
-    holidays,
-    inst: inst.map((x) => ({ id: x.id, name: x.name, job: x.job, org: x.org, title: x.title })),
+// /api/check: 설정 점검용. 값 자체는 보여 주지 않고 있음·없음과 연결 결과만 알려 줍니다.
+async function check(env) {
+  const url = cleanUrl(env.DATABASE_URL);
+  const out = {
+    DATABASE_URL: env.DATABASE_URL ? (urlLooksRight(url) ? '있음' : '있지만 형식이 이상함 (postgresql:// 로 시작하는 연결 문자열 전체를 넣으세요)') : '없음',
+    APP_KEY: env.APP_KEY ? '있음' : '없음 (누구나 접근 가능)',
+    DB_연결: '확인 안 함',
+    테이블: '확인 안 함',
+    DB_구조: '확인 안 함',
   };
-}
-
-function cleanRoom(r) {
-  if (!r || !isId(r.id)) bad('강의장 ID');
-  const kind = r.kind === 'temp' ? 'temp' : 'room';
-  const name = text(r.name, 60).trim();
-  if (!name) bad('강의장 이름');
-  const cap = numOrNull(r.cap), area = numOrNull(r.area);
-  if (cap !== null && (cap < 0 || cap > 100000)) bad('정원');
-  if (area !== null && (area < 0 || area > 999999)) bad('면적');
-  return { id: r.id, kind, name, cap: cap === null ? null : Math.round(cap), area, ho: text(r.ho, 30), sort: Math.max(0, Math.min(10000, Math.round(+r.sort || 0))), hidden: !!r.hidden };
-}
-
-// 과정 정보: 사업명·과정명·현황표용 이름·총시간·단가. 배정(courses)이 program_id 로 참조합니다
-function cleanProgram(p) {
-  if (!p || !isId(p.id)) bad('과정 정보 ID');
-  const name = text(p.name, 120).trim();
-  if (!name) bad('과정명');
-  const total = +p.total;
-  if (!(total > 0 && total <= 100000)) bad('총시간');
-  const price = numOrNull(p.price);
-  if (price !== null && !(price >= 0 && price <= 10000000)) bad('단가');
-  return { id: p.id, code: text(p.code, 20), biz: text(p.biz, 20).trim() || '기타', name, short: text(p.short, 40), total, price: price === null ? null : Math.round(price), ex: !!p.ex, hidden: !!p.hidden };
-}
-
-function cleanCourse(c) {
-  if (!c || !isId(c.id)) bad('과정 ID');
-  const pid = c.pid ? (isId(c.pid) ? c.pid : bad('과정 정보 ID')) : null;
-  const name = text(c.name, 120).trim();
-  if (!name) bad('과정명');
-  const total = +c.total, daily = +c.daily;
-  if (!(total > 0 && total <= 100000)) bad('총 훈련시간');
-  if (!(daily > 0 && daily <= 24)) bad('1일 훈련시간');
-  // 교육 방식: face(대면) | online(비대면). 비대면 과정은 강의장을 쓰지 않습니다
-  const mode = c.mode === 'online' ? 'online' : 'face';
-  const room = mode === 'online' || !c.room ? null : (isId(c.room) ? c.room : bad('강의장'));
-  const start = c.start ? (isDate(c.start) ? c.start : bad('시작일')) : null;
-  const color = /^#[0-9a-fA-F]{6}$/.test(c.color || '') ? c.color : '#1240e0';
-  // 수강생(명): 비워 두면 null. 훈련비 계산(단가 × 시간 × 수강생)에 씁니다
-  const trainees = numOrNull(c.trainees);
-  if (trainees !== null && !(Number.isInteger(trainees) && trainees >= 0 && trainees <= 10000)) bad('수강생');
-  // 덮어쓰기로 줄인 훈련시간: 과정 정보 훈련시간에서 이만큼 뺀 것이 이 회차의 총 훈련시간입니다
-  const cut = c.cut === undefined || c.cut === null || c.cut === '' ? 0 : +c.cut;
-  if (!(cut >= 0 && cut <= 100000)) bad('줄인 훈련시간');
-  const offs = lastByKey(list(c.offs, LIMIT.days, '휴강일').map((o) => {
-    if (!o || !isDate(o.d)) bad('휴강일');
-    return { d: o.d, m: text(o.m, 100) };
-  }), 'd');
-  // 특정일: 시간이 비어 있으면(null) 1일 훈련시간을 그대로 쓰고, 방식만 바꿀 수 있습니다
-  const ovs = lastByKey(list(c.ovs, LIMIT.days, '특정일 교육시간').map((o) => {
-    if (!o || !isDate(o.d)) bad('특정일 교육시간');
-    const h = o.h === null || o.h === undefined || o.h === '' ? null : +o.h;
-    if (h !== null && !(h >= 0 && h <= 24)) bad('특정일 교육시간');
-    return { d: o.d, h, m: text(o.m, 100), mode: o.mode === 'online' ? 'online' : 'face' };
-  }), 'd');
-  // 강의장 변경: d(시작일)부터 to(끝나는 날, 비어 있으면 과정이 끝날 때까지) room 강의장에서 진행합니다. 비대면 과정은 쓰지 않습니다
-  const mvs = mode === 'online' ? [] : lastByKey(list(c.mvs, 200, '강의장 변경').map((o) => {
-    if (!o || !isDate(o.d) || !isId(o.room)) bad('강의장 변경');
-    const to = o.to ? (isDate(o.to) && o.to >= o.d ? o.to : bad('강의장 변경 기간')) : null;
-    return { d: o.d, to, room: o.room, m: text(o.m, 100) };
-  }), 'd');
-  // 강사·멘토 투입: 날짜·사람·구분(t 강사, m 멘토)·시간(비우면 그날 훈련시간 전체)
-  const staff = lastByKey(list(c.staff, LIMIT.staff, '강사·멘토 배정').map((o) => {
-    if (!o || !isDate(o.d) || !isId(o.p)) bad('강사·멘토 배정');
-    const h = numOrNull(o.h);
-    if (h !== null && !(h > 0 && h <= 24)) bad('투입시간');
-    const r = o.r === 'm' ? 'm' : 't';
-    return { d: o.d, p: o.p, r, h, k: `${o.d}|${o.p}|${r}` };
-  }), 'k');
-  return { id: c.id, pid, name, short: text(c.short, 40), cohort: text(c.cohort, 30), total, daily, color, room, start, memo: text(c.memo, 2000), ex: !!c.ex, mode, offs, ovs, mvs, trainees, hidden: !!c.hidden, cut, staff };
-}
-
-function cleanInst(x) {
-  if (!x || !isId(x.id)) bad('강사 ID');
-  const name = text(x.name, 40).trim();
-  if (!name) bad('강사 이름');
-  return { id: x.id, name, job: text(x.job, 60).trim(), org: text(x.org, 60).trim(), title: text(x.title, 40).trim() };
-}
-
-function cleanHoliday(h) {
-  if (!h || !isDate(h.d)) bad('공휴일 날짜');
-  return { d: h.d, n: text(h.n, 40).trim() || '휴일' };
-}
-
-// 화면에서 보낸 변경 묶음(ops)을 트랜잭션용 쿼리 목록으로 바꿉니다.
-// 순서: 강의장 추가·수정 → 과정 정보 추가·수정 → 배정 추가·수정(+휴강일·시간) → 배정 삭제 → 과정 정보 삭제 → 강의장 삭제 → 공휴일
-export function buildSyncQueries(ops) {
-  if (!ops || typeof ops !== 'object') throw new ApiError(400, '변경 내용(ops)이 없습니다');
-  const part = (k) => (ops[k] && typeof ops[k] === 'object' ? ops[k] : {});
-  const roomsUp = lastByKey(list(part('rooms').upsert, LIMIT.rooms, '강의장').map(cleanRoom), 'id');
-  const roomsDel = list(part('rooms').delete, LIMIT.rooms, '삭제할 강의장').map((id) => (isId(id) ? id : bad('강의장 ID')));
-  const progsUp = lastByKey(list(part('programs').upsert, LIMIT.programs, '과정 정보').map(cleanProgram), 'id');
-  const progsDel = list(part('programs').delete, LIMIT.programs, '삭제할 과정 정보').map((id) => (isId(id) ? id : bad('과정 정보 ID')));
-  const coursesUp = lastByKey(list(part('courses').upsert, LIMIT.courses, '과정').map(cleanCourse), 'id');
-  const coursesDel = list(part('courses').delete, LIMIT.courses, '삭제할 과정').map((id) => (isId(id) ? id : bad('과정 ID')));
-  const holUp = lastByKey(list(part('holidays').upsert, LIMIT.holidays, '공휴일').map(cleanHoliday), 'd');
-  const instUp = lastByKey(list(part('inst').upsert, LIMIT.inst, '강사').map(cleanInst), 'id');
-  const instDel = list(part('inst').delete, LIMIT.inst, '삭제할 강사').map((id) => (isId(id) ? id : bad('강사 ID')));
-  const holDel = list(part('holidays').delete, LIMIT.holidays, '삭제할 공휴일').map((d) => (isDate(d) ? d : bad('공휴일 날짜')));
-
-  const q = [];
-  if (roomsUp.length) {
-    q.push({
-      text: `INSERT INTO rooms (id, kind, name, capacity, area, room_no, sort_order, hidden, updated_at)
-        SELECT u.id, u.kind, u.name, u.cap, u.area, u.ho, u.sort, u.hidden, now()
-        FROM unnest($1::text[], $2::text[], $3::text[], $4::int[], $5::numeric[], $6::text[], $7::int[], $8::bool[]) AS u (id, kind, name, cap, area, ho, sort, hidden)
-        ON CONFLICT (id) DO UPDATE SET kind = EXCLUDED.kind, name = EXCLUDED.name, capacity = EXCLUDED.capacity,
-          area = EXCLUDED.area, room_no = EXCLUDED.room_no, sort_order = EXCLUDED.sort_order, hidden = EXCLUDED.hidden, updated_at = now()`,
-      params: ['id', 'kind', 'name', 'cap', 'area', 'ho', 'sort', 'hidden'].map((k) => roomsUp.map((r) => r[k])),
-    });
+  if (!env.DATABASE_URL) {
+    out.안내 = MISSING_DB;
+    return out;
   }
-  if (progsUp.length) {
-    q.push({
-      text: `INSERT INTO programs (id, code, business, name, short_name, total_hours, unit_price, is_sample, hidden, updated_at)
-        SELECT u.id, u.code, u.biz, u.name, u.short, u.total, u.price, u.ex, u.hidden, now()
-        FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::numeric[], $7::int[], $8::bool[], $9::bool[]) AS u (id, code, biz, name, short, total, price, ex, hidden)
-        ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, business = EXCLUDED.business, name = EXCLUDED.name, short_name = EXCLUDED.short_name,
-          total_hours = EXCLUDED.total_hours, unit_price = EXCLUDED.unit_price, is_sample = EXCLUDED.is_sample, hidden = EXCLUDED.hidden, updated_at = now()`,
-      params: ['id', 'code', 'biz', 'name', 'short', 'total', 'price', 'ex', 'hidden'].map((k) => progsUp.map((p) => p[k])),
-    });
+  if (!urlLooksRight(url)) {
+    out.안내 = BAD_URL;
+    return out;
   }
-  if (instUp.length) {
-    q.push({
-      text: `INSERT INTO instructors (id, name, job, org, title, updated_at)
-        SELECT u.id, u.name, u.job, u.org, u.title, now() FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[]) AS u (id, name, job, org, title)
-        ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, job = EXCLUDED.job, org = EXCLUDED.org, title = EXCLUDED.title, updated_at = now()`,
-      params: ['id', 'name', 'job', 'org', 'title'].map((k) => instUp.map((x) => x[k])),
-    });
-  }
-  if (coursesUp.length) {
-    const ids = coursesUp.map((c) => c.id);
-    q.push({
-      text: `INSERT INTO courses (id, program_id, trainees, hidden, cut_hours, name, short_name, cohort, total_hours, daily_hours, color, room_id, start_date, memo, is_sample, delivery, updated_at)
-        SELECT u.id, p.id, u.trainees, u.hidden, u.cut, u.name, u.short, u.cohort, u.total, u.daily, u.color, r.id, u.start, u.memo, u.ex, u.mode, now()
-        FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::numeric[], $6::numeric[], $7::text[], $8::text[], $9::date[], $10::text[], $11::bool[], $12::text[], $13::text[], $14::int[], $15::bool[], $16::numeric[])
-          AS u (id, name, short, cohort, total, daily, color, room, start, memo, ex, mode, pid, trainees, hidden, cut)
-        LEFT JOIN rooms r ON r.id = u.room
-        LEFT JOIN programs p ON p.id = u.pid
-        ON CONFLICT (id) DO UPDATE SET program_id = EXCLUDED.program_id, trainees = EXCLUDED.trainees, hidden = EXCLUDED.hidden, cut_hours = EXCLUDED.cut_hours, name = EXCLUDED.name, short_name = EXCLUDED.short_name, cohort = EXCLUDED.cohort,
-          total_hours = EXCLUDED.total_hours, daily_hours = EXCLUDED.daily_hours, color = EXCLUDED.color,
-          room_id = EXCLUDED.room_id, start_date = EXCLUDED.start_date, memo = EXCLUDED.memo,
-          is_sample = EXCLUDED.is_sample, delivery = EXCLUDED.delivery, updated_at = now()`,
-      params: ['id', 'name', 'short', 'cohort', 'total', 'daily', 'color', 'room', 'start', 'memo', 'ex', 'mode', 'pid', 'trainees', 'hidden', 'cut'].map((k) => coursesUp.map((c) => c[k])),
-    });
-    q.push({ text: 'DELETE FROM course_off_days WHERE course_id = ANY($1::text[])', params: [ids] });
-    q.push({ text: 'DELETE FROM course_hour_overrides WHERE course_id = ANY($1::text[])', params: [ids] });
-    q.push({ text: 'DELETE FROM course_room_moves WHERE course_id = ANY($1::text[])', params: [ids] });
-    q.push({ text: 'DELETE FROM course_staff WHERE course_id = ANY($1::text[])', params: [ids] });
-    const staff = coursesUp.flatMap((c) => c.staff.map((o) => [c.id, o.d, o.p, o.r === 'm' ? 'mentor' : 'lecturer', o.h]));
-    if (staff.length) {
-      // 명단에 없는 사람을 가리키는 배정은 건너뜁니다
-      q.push({
-        text: `INSERT INTO course_staff (course_id, day, instructor_id, role, hours)
-          SELECT u.c, u.d, i.id, u.r, u.h FROM unnest($1::text[], $2::date[], $3::text[], $4::text[], $5::numeric[]) AS u (c, d, p, r, h)
-          JOIN instructors i ON i.id = u.p ON CONFLICT DO NOTHING`,
-        params: [0, 1, 2, 3, 4].map((i) => staff.map((r) => r[i])),
-      });
-    }
-    const offs = coursesUp.flatMap((c) => c.offs.map((o) => [c.id, o.d, o.m]));
-    if (offs.length) {
-      q.push({
-        text: 'INSERT INTO course_off_days (course_id, day, memo) SELECT * FROM unnest($1::text[], $2::date[], $3::text[]) ON CONFLICT DO NOTHING',
-        params: [0, 1, 2].map((i) => offs.map((r) => r[i])),
-      });
-    }
-    const ovs = coursesUp.flatMap((c) => c.ovs.map((o) => [c.id, o.d, o.h, o.m, o.mode]));
-    if (ovs.length) {
-      q.push({
-        text: 'INSERT INTO course_hour_overrides (course_id, day, hours, memo, delivery) SELECT * FROM unnest($1::text[], $2::date[], $3::numeric[], $4::text[], $5::text[]) ON CONFLICT DO NOTHING',
-        params: [0, 1, 2, 3, 4].map((i) => ovs.map((r) => r[i])),
-      });
-    }
-    const mvs = coursesUp.flatMap((c) => c.mvs.map((o) => [c.id, o.d, o.to, o.room, o.m]));
-    if (mvs.length) {
-      // 없는 강의장을 가리키는 변경은 건너뜁니다
-      q.push({
-        text: `INSERT INTO course_room_moves (course_id, start_day, end_day, room_id, memo)
-          SELECT u.c, u.d, u.e, r.id, u.m FROM unnest($1::text[], $2::date[], $3::date[], $4::text[], $5::text[]) AS u (c, d, e, room, m)
-          JOIN rooms r ON r.id = u.room ON CONFLICT DO NOTHING`,
-        params: [0, 1, 2, 3, 4].map((i) => mvs.map((r) => r[i])),
-      });
-    }
-  }
-  if (coursesDel.length) q.push({ text: 'DELETE FROM courses WHERE id = ANY($1::text[])', params: [coursesDel] });
-  if (instDel.length) q.push({ text: 'DELETE FROM instructors WHERE id = ANY($1::text[])', params: [instDel] });
-  if (progsDel.length) q.push({ text: 'DELETE FROM programs WHERE id = ANY($1::text[])', params: [progsDel] });
-  if (roomsDel.length) q.push({ text: 'DELETE FROM rooms WHERE id = ANY($1::text[])', params: [roomsDel] });
-  if (holUp.length) {
-    q.push({
-      text: 'INSERT INTO holidays (day, name) SELECT * FROM unnest($1::date[], $2::text[]) ON CONFLICT (day) DO UPDATE SET name = EXCLUDED.name',
-      params: [holUp.map((h) => h.d), holUp.map((h) => h.n)],
-    });
-  }
-  if (holDel.length) q.push({ text: 'DELETE FROM holidays WHERE day = ANY($1::date[])', params: [holDel] });
-  return q;
-}
-
-const BUMP = { text: 'UPDATE app_meta SET revision = revision + 1, updated_at = now() WHERE id = 1' };
-// 화면이 알고 있는 변경 번호(baseRevision)와 DB의 번호가 다르면, 그사이 다른 사람이 저장한 것입니다.
-// 같은 트랜잭션 안에서 행을 잠그고 확인하므로, 번호가 다르면 아무것도 바꾸지 않고 409를 돌려줍니다.
-const GUARD = (rev) => ({ text: 'SELECT 1 / (CASE WHEN revision = $1 THEN 1 ELSE 0 END) AS ok FROM app_meta WHERE id = 1 FOR UPDATE', params: [rev] });
-
-const MIGRATE = 'DB 구조 업데이트가 필요합니다. Neon SQL Editor에서 db/migrate-008-instructors.sql을 실행하세요.';
-function explain(err) {
-  const msg = String(err?.message || err);
-  if (/relation "?(programs|course_room_moves|instructors|course_staff)"? does not exist|column "?(program_id|trainees|hidden|cut_hours)"? (of relation "?\w+"? )?does not exist/i.test(msg)) return new ApiError(503, MIGRATE);
-  if (/relation "?(app_meta|rooms|courses|holidays)"? does not exist/i.test(msg)) {
-    return new ApiError(503, 'DB 테이블이 없습니다. Neon SQL Editor에서 db/schema.sql을 먼저 실행하세요.');
-  }
-  if (/division by zero/i.test(msg)) {
-    const e = new ApiError(409, '다른 사람이 먼저 저장했습니다. 최신 DB 내용을 확인한 뒤 다시 저장합니다.');
-    e.conflict = true;
-    return e;
-  }
-  if (/column "?delivery"? (of relation "?\w+"? )?does not exist|null value in column "?hours"?/i.test(msg)) {
-    return new ApiError(503, MIGRATE);
-  }
-  if (/not a valid URL|invalid connection string/i.test(msg)) {
-    return new ApiError(503, 'DATABASE_URL 형식이 올바르지 않습니다. Neon의 Connect 화면에 나오는 postgresql:// 로 시작하는 연결 문자열 전체를 넣으세요.');
-  }
-  if (/password authentication failed|getaddrinfo|ENOTFOUND|fetch failed/i.test(msg)) {
-    return new ApiError(503, 'DB에 연결할 수 없습니다. DATABASE_URL 값을 확인하세요.');
-  }
-  return err instanceof ApiError ? err : new ApiError(500, 'DB 처리 중 오류: ' + msg.slice(0, 300));
-}
-
-// method: 'GET' | 'POST', path: 'state' | 'revision' | 'health' | 'sync'
-export async function handleApi({ method, path, body, run }) {
   try {
-    if (method === 'GET' && path === 'health') {
-      const [meta] = await run([STATE_QUERIES[0]]);
-      return { status: 200, data: { ok: true, revision: meta[0]?.revision ?? 0 } };
+    const sql = neon(url);
+    const [ok] = await sql.transaction([sql.query(
+      "SELECT to_regclass('public.app_meta') IS NOT NULL AS has_tables, " +
+      "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'courses' AND column_name = 'delivery') AS has_delivery, " +
+      "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'courses' AND column_name = 'program_id') AS has_program, " +
+      "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'courses' AND column_name = 'trainees') AS has_trainees, " +
+      "(SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'hidden' AND table_name IN ('courses', 'programs', 'rooms')) = 3 AS has_hidden, " +
+      "to_regclass('public.programs') IS NOT NULL AS has_programs, " +
+      "to_regclass('public.course_room_moves') IS NOT NULL AS has_moves, " +
+      "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'courses' AND column_name = 'cut_hours') AS has_cut, " +
+      "to_regclass('public.course_staff') IS NOT NULL AND to_regclass('public.instructors') IS NOT NULL AS has_staff, " +
+      "to_regclass('public.room_bookings') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'rooms_kind_check' AND pg_get_constraintdef(oid) LIKE '%meeting%') AS has_meet")]);
+    out.DB_연결 = '성공';
+    out.테이블 = ok[0]?.has_tables ? '있음' : '없음 (Neon SQL Editor에서 db/schema.sql을 실행하세요)';
+    const latest = ok[0]?.has_delivery && ok[0]?.has_program && ok[0]?.has_programs && ok[0]?.has_trainees && ok[0]?.has_hidden && ok[0]?.has_moves && ok[0]?.has_cut && ok[0]?.has_staff && ok[0]?.has_meet;
+    out.DB_구조 = !ok[0]?.has_tables ? '확인 안 함' : latest ? '최신 (회의실 예약·시설 구분·강사·멘토 배정·덮어쓰기 기간 줄이기·강의장 변경·목록 감추기·수강생·과정 정보 분리·대면/비대면 지원)' : '업데이트 필요 (db/migrate-009-meeting-rooms.sql 실행)';
+    if (latest) {
+      const [left] = await sql.transaction([sql.query('SELECT count(*)::int AS n FROM courses WHERE program_id IS NULL')]);
+      out.과정정보_연결 = left[0]?.n ? `연결 안 된 배정 ${left[0].n}개 (db/migrate-009-meeting-rooms.sql을 한 번 더 실행하세요)` : '모두 연결됨';
     }
-    if (method === 'GET' && path === 'revision') {
-      const [meta] = await run([STATE_QUERIES[0]]);
-      return { status: 200, data: { revision: meta[0]?.revision ?? 0 } };
-    }
-    if (method === 'GET' && path === 'state') {
-      return { status: 200, data: shapeState(await run(STATE_QUERIES)) };
-    }
-    if (method === 'POST' && path === 'sync') {
-      const queries = buildSyncQueries(body?.ops);
-      const base = Number.isInteger(body?.baseRevision) ? [GUARD(body.baseRevision)] : [];
-      const all = queries.length ? [...base, ...queries, BUMP, ...STATE_QUERIES] : STATE_QUERIES;
-      const res = await run(all);
-      return { status: 200, data: shapeState(res.slice(-STATE_QUERIES.length)) };
-    }
-    return { status: 404, data: { error: '없는 API입니다' } };
-  } catch (err) {
-    const e = err instanceof ApiError ? err : explain(err);
-    return { status: e.status || 500, data: { error: e.message, ...(e.conflict ? { conflict: true } : {}) } };
+  } catch (e) {
+    out.DB_연결 = '실패: ' + redact(e?.message || e, url).slice(0, 200);
   }
+  return out;
 }
+
+// 첫 화면(index.html)의 링크 미리보기 이미지·주소를 지금 접속한 주소 기준 전체 주소(https://…)로 바꿉니다.
+// 카카오톡 등은 상대 주소 이미지를 읽지 못하는 경우가 있어서입니다. Worker 이름이나 도메인이 바뀌어도 그대로 맞습니다.
+async function page(request, env) {
+  const res = await env.ASSETS.fetch(request);
+  if (!res.ok || !(res.headers.get('content-type') || '').includes('text/html')) return res;
+  const { origin } = new URL(request.url);
+  const abs = (v) => new URL(v || '/', origin + '/').href;
+  const fix = { element: (e) => e.setAttribute('content', abs(e.getAttribute('content'))) };
+  return new HTMLRewriter()
+    .on('meta[property="og:image"]', fix)
+    .on('meta[name="twitter:image"]', fix)
+    .on('meta[property="og:url"]', fix)
+    .transform(res);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === '/' || url.pathname === '/index.html') return page(request, env);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+
+    if (url.pathname === '/api/check' && request.method === 'GET') return json(await check(env));
+
+    if (env.APP_KEY && !(await sameKey(request.headers.get('x-app-key') || '', env.APP_KEY))) {
+      return json({ error: '접속 키가 맞지 않습니다' }, 401);
+    }
+    if (!env.DATABASE_URL) return json({ error: MISSING_DB }, 500);
+
+    let body = null;
+    if (request.method === 'POST') {
+      // 다른 사이트의 폼 전송을 막기 위해 JSON 요청만 받습니다
+      if (!(request.headers.get('content-type') || '').includes('application/json')) return json({ error: 'JSON 요청만 받습니다' }, 415);
+      if (+(request.headers.get('content-length') || 0) > 4_000_000) return json({ error: '요청이 너무 큽니다' }, 413);
+      try { body = await request.json(); } catch { return json({ error: 'JSON 형식이 아닙니다' }, 400); }
+    } else if (request.method !== 'GET') {
+      return json({ error: '지원하지 않는 요청입니다' }, 405);
+    }
+
+    const dbUrl = cleanUrl(env.DATABASE_URL);
+    let sql;
+    try { sql = neon(dbUrl); } catch { return json({ error: BAD_URL }, 503); }
+    const run = (queries) => sql.transaction(queries.map((q) => sql.query(q.text, q.params || [])));
+    const { status, data } = await handleApi({ method: request.method, path: url.pathname.slice(5), body, run });
+    if (data && data.error) data.error = redact(data.error, dbUrl);
+    return json(data, status);
+  },
+};
