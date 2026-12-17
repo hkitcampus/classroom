@@ -70,14 +70,15 @@ async function check(env) {
       "to_regclass('public.course_room_moves') IS NOT NULL AS has_moves, " +
       "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'courses' AND column_name = 'cut_hours') AS has_cut, " +
       "to_regclass('public.course_staff') IS NOT NULL AND to_regclass('public.instructors') IS NOT NULL AS has_staff, " +
-      "to_regclass('public.room_bookings') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'rooms_kind_check' AND pg_get_constraintdef(oid) LIKE '%meeting%') AS has_meet")]);
+      "to_regclass('public.room_bookings') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'rooms_kind_check' AND pg_get_constraintdef(oid) LIKE '%meeting%') AS has_meet, " +
+      "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'instructors' AND column_name = 'sort_order') AS has_isort")]);
     out.DB_연결 = '성공';
     out.테이블 = ok[0]?.has_tables ? '있음' : '없음 (Neon SQL Editor에서 db/schema.sql을 실행하세요)';
-    const latest = ok[0]?.has_delivery && ok[0]?.has_program && ok[0]?.has_programs && ok[0]?.has_trainees && ok[0]?.has_hidden && ok[0]?.has_moves && ok[0]?.has_cut && ok[0]?.has_staff && ok[0]?.has_meet;
-    out.DB_구조 = !ok[0]?.has_tables ? '확인 안 함' : latest ? '최신 (회의실 예약·시설 구분·강사·멘토 배정·덮어쓰기 기간 줄이기·강의장 변경·목록 감추기·수강생·과정 정보 분리·대면/비대면 지원)' : '업데이트 필요 (db/migrate-009-meeting-rooms.sql 실행)';
+    const latest = ok[0]?.has_delivery && ok[0]?.has_program && ok[0]?.has_programs && ok[0]?.has_trainees && ok[0]?.has_hidden && ok[0]?.has_moves && ok[0]?.has_cut && ok[0]?.has_staff && ok[0]?.has_meet && ok[0]?.has_isort;
+    out.DB_구조 = !ok[0]?.has_tables ? '확인 안 함' : latest ? '최신 (강사 목록 순서·회의실 예약·시설 구분·강사·멘토 배정·덮어쓰기 기간 줄이기·강의장 변경·목록 감추기·수강생·과정 정보 분리·대면/비대면 지원)' : '업데이트 필요 (db/migrate-010-instructor-order.sql 실행)';
     if (latest) {
       const [left] = await sql.transaction([sql.query('SELECT count(*)::int AS n FROM courses WHERE program_id IS NULL')]);
-      out.과정정보_연결 = left[0]?.n ? `연결 안 된 배정 ${left[0].n}개 (db/migrate-009-meeting-rooms.sql을 한 번 더 실행하세요)` : '모두 연결됨';
+      out.과정정보_연결 = left[0]?.n ? `연결 안 된 배정 ${left[0].n}개 (db/migrate-010-instructor-order.sql을 한 번 더 실행하세요)` : '모두 연결됨';
     }
   } catch (e) {
     out.DB_연결 = '실패: ' + redact(e?.message || e, url).slice(0, 200);
