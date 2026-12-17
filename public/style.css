@@ -846,3 +846,32 @@ body.fsv .top,body.fsv #note{display:none!important}
 .btn.fsb .co,.btn.fsb.on .ex{display:none}.btn.fsb.on .co{display:inline}
 .btn.fsb.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 @media (max-width:700px){.btn.fsb .fsl{display:none}.btn.fsb{padding:0 10px;min-width:36px;justify-content:center}}
+
+/* ── 목록 정렬 머리글·끌어서 순서 바꾸기 (강사정보·시설 정보) ── */
+.tb th .sb{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font:inherit;color:inherit;border-radius:6px;padding:2px 4px;margin:-2px -4px}
+.tb th .sb:hover{background:var(--soft);color:var(--ink)}
+.tb th .sb:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.tb th .sb .si{font-style:normal;font-size:10px;color:var(--mut);opacity:.6}
+.tb th .sb.on{color:var(--ink)}.tb th .sb.on .si{color:var(--link);opacity:1}
+.tb th.num .sb{flex-direction:row-reverse}
+.sortrow{display:flex;align-items:center;gap:8px;margin:2px 0 8px}
+.sortbar{flex:1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;min-height:32px}
+.sortbar.on{background:color-mix(in srgb,var(--link) 8%,var(--bg));border:1px solid color-mix(in srgb,var(--link) 25%,transparent);border-radius:10px;padding:6px 10px}
+.sortbar .dhi{font-weight:700;color:var(--ink2)}
+.msort{display:none}
+.dh{all:unset;cursor:grab;touch-action:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:28px;margin:-4px 6px -4px -4px;border-radius:6px;color:var(--mut);font-size:15px;line-height:1;vertical-align:middle;user-select:none}
+.dh::before{content:"⠿"}
+.dh:hover{background:var(--soft);color:var(--ink)}
+.dh:focus-visible{outline:2px solid var(--focus);outline-offset:1px;color:var(--ink)}
+body.ldragging,body.ldragging *{cursor:grabbing!important;user-select:none}
+.tb tr.ldrag{opacity:.45}
+.tb tr.dropb>td{box-shadow:inset 0 3px 0 var(--link)}
+.tb tr.dropa>td{box-shadow:inset 0 -3px 0 var(--link)}
+@media (max-width:700px){
+  .msort{display:block;flex:none;max-width:48%}
+  .sortrow{flex-wrap:wrap}
+  .stack tr.dropb{box-shadow:inset 0 3px 0 var(--link)}.stack tr.dropa{box-shadow:inset 0 -3px 0 var(--link)}
+  .dh{width:30px;height:32px}
+}
+.onmo{display:none}
+@media (max-width:700px){.onpc{display:none}.onmo{display:inline}}
