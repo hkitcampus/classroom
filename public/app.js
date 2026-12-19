@@ -1721,7 +1721,7 @@ async function instCSV(inp){
 const TLZ={d:{px:44,t:'일'},w:{px:14,t:'주'},m:{px:4,t:'월'},q:{px:2.5,t:'분기'},h:{px:1.6,t:'반기'},y:{px:1,t:'년'}},TLZO=Object.keys(TLZ),TLW=150,TLB=30;
 // 머리글 [위 줄, 아래 줄]: m 월 · y 연 · q 분기 · h 반기 · d 일 · w 주
 const TLHD={d:['m','d'],w:['m','w'],m:['y','m'],q:['y','q'],h:['y','h'],y:['y','m']};
-let TL=null,TLD=null,TLP=null,tlLeftN=null,tlSkip=false;
+let TL=null,TLD=null,TLP=null,TLF=null,tlLeftN=null,tlSkip=false;
 // 타임라인의 강의장 감추기는 현황표(hidR)와 따로 tlHid에 둡니다
 function tlRows(){
   const hr=new Set(S.view.tlHid||[]),rows=S.rooms.map(r=>({col:r,kind:'room'}));
@@ -1814,20 +1814,46 @@ function renderTimeline(){
     const bars=(segs||[]).map(g=>{nC.add(g.c.id);const c=g.c,x0=X(g.from),w=Math.max(4,X(g.to+1)-x0),st=status(c),rr=g.r,
         on=(z==='d'||z==='w')&&kind!=='on'?onRuns(g.days).map(u=>`<i class="ton" style="left:${X(u.s)-x0}px;width:${X(u.e+1)-X(u.s)}px"></i>`).join(''):'',
         pg=st[1]==='st-r'?Math.max(0,Math.min(1,(today-g.from+1)/(g.to-g.from+1))):0,
-        tip=`${c.name}${c.cohort?' '+c.cohort:''}\n${col.name} · ${dot(toS(g.from))} ~ ${dot(toS(g.to))} (${g.days.length}일)\n과정 전체: ${dot(toS(rr.start))} ~ ${dot(toS(rr.end))} (${stay(rr)})\n상태: ${st[0]}${g.x?'\n다른 대면 과정과 겹치는 날이 있습니다':''}${MOVED.has(c.id)?'\n강의장 변경: '+moveText(c,rr):''}\n클릭: 배정 수정 · 끌기: 옮기기 · 오른쪽 버튼: 도구`;
-        return`<div class="tbar${w<30?' nar':''}${stCls(c)}${g.x?' x':''}${kind==='on'||g.days.every(d=>d.on)?' onl':''}${CLIP===c.id?' clip':''}" data-c="${c.id}" style="left:${x0}px;width:${w}px;top:${y0+g.lane*TLB}px;--c:${c.color}" title="${esc(tip)}">${pg?`<i class="tpg" style="width:${(pg*100).toFixed(1)}%"></i>`:''}${on}<span>${esc(lab(c))}${w>170?` <small>${md(g.from)}~${md(g.to)}</small>`:''}</span></div>`}).join('');
+        tip=`${c.name}${c.cohort?' '+c.cohort:''}\n${col.name} · ${dot(toS(g.from))} ~ ${dot(toS(g.to))} (${g.days.length}일)\n과정 전체: ${dot(toS(rr.start))} ~ ${dot(toS(rr.end))} (${stay(rr)})\n상태: ${st[0]}${g.x?'\n다른 대면 과정과 겹치는 날이 있습니다':''}${MOVED.has(c.id)?'\n강의장 변경: '+moveText(c,rr)+'\n마우스를 올리면 옮겨 가는 강의장을 화살표로 보여 줍니다':''}\n클릭: 배정 수정 · 끌기: 옮기기 · 오른쪽 버튼: 도구`;
+        return`<div class="tbar${w<30?' nar':''}${stCls(c)}${g.x?' x':''}${kind==='on'||g.days.every(d=>d.on)?' onl':''}${CLIP===c.id?' clip':''}" data-c="${c.id}" data-f="${g.from}" data-t="${g.to}" style="left:${x0}px;width:${w}px;top:${y0+g.lane*TLB}px;--c:${c.color}" title="${esc(tip)}">${pg?`<i class="tpg" style="width:${(pg*100).toFixed(1)}%"></i>`:''}${on}<span>${esc(lab(c))}${w>170?` <small>${md(g.from)}~${md(g.to)}</small>`:''}</span></div>`}).join('');
     body+=`<div class="tlr${cls}" data-r="${col.id}" data-k="${kind}" style="height:${h}px">${lbl}<div class="tlrt" style="width:${W}px">${bars}</div></div>`;
   }
   const hid=S.courses.filter(c=>c.hidden).length;
   const nOff=rows.filter(r=>r.off).length;
   $('#tlInfo').textContent=`강의장 ${rows.filter(r=>r.kind!=='on'&&r.kind!=='meet'&&!r.off).length}곳 · 과정 ${nC.size}개${S.meets.length?` · 회의실 예약 ${nB}건`:''}${nOff?` · 감춘 줄 ${nOff}개`:''}${hid?` · 숨긴 과정 ${hid}개는 보이지 않음`:''}`;
   $('#tlBk').hidden=!S.meets.length;
-  $('#tl').style.width=(TLW+W)+'px';
+  tlFlowOff();$('#tl').style.width=(TLW+W)+'px';
   $('#tl').innerHTML=`<div class="tlh"><div class="tlc0">강의장</div><div class="tlax" style="width:${W}px"><div class="tlr1">${top}</div><div class="tlr2">${bot}</div></div></div><div class="tlbd"><div class="tlbg" style="left:${TLW}px;width:${W}px">${bg}</div>${body||'<p class="emp">강의장이 없습니다.</p>'}</div>`;
   TL={a,b,px,W,z};
   const want=tlLeftN==null?today-Math.round(wrap.clientWidth*0.25/px):tlLeftN;
   wrap.scrollLeft=Math.max(0,Math.round((want-a)*px));
 }
+// 강의장 변경 과정에 마우스를 올리면 그 과정 막대만 또렷하게 두고, 강의장이 바뀌는 곳을 점선 화살표로 잇습니다 (현황표와 같은 방식)
+function tlFlowOff(){if(TLF==null)return;TLF=null;const t=$('#tl');t.classList.remove('flowing');t.querySelectorAll('.tbar.lk').forEach(b=>b.classList.remove('lk'));$('#tlflow')?.remove()}
+function tlFlowOn(id){
+  if(TLF===id)return;tlFlowOff();const r=SCH.get(id),t=$('#tl'),bd=t.querySelector('.tlbd');if(!r||!bd||!TL)return;
+  const sg=segsOf(r);if(sg.length<2)return;TLF=id;
+  const bars=[...t.querySelectorAll(`.tbar[data-c="${CSS.escape(id)}"]`)];t.classList.add('flowing');bars.forEach(b=>b.classList.add('lk'));
+  const B=bd.getBoundingClientRect(),f1=v=>v.toFixed(1);
+  // 구간 끝(end) 또는 시작 지점: 막대가 있으면 막대 끝에서, 타임라인에서 감춘 줄이면 접힌 줄 가운데에서
+  const pt=(n,rid,end)=>{
+    const row=t.querySelector(`.tlr[data-r="${CSS.escape(rid)}"]`);if(!row)return null;
+    const bar=bars.find(b=>b.closest('.tlr')===row&&+b.dataset[end?'t':'f']===n);
+    if(bar){const a=bar.getBoundingClientRect(),i=Math.min(10,a.width/3);return{x:(end?a.right-i:a.left+i)-B.left,t:a.top-B.top,b:a.bottom-B.top}}
+    const a=row.getBoundingClientRect(),y=(a.top+a.bottom)/2-B.top,x=TLW+((end?n+1:n)-TL.a)*TL.px+(end?-2:2);return{x,t:y-3,b:y+3}};
+  let p='';
+  for(let k=1;k<sg.length;k++){
+    const A=pt(sg[k-1].b,sg[k-1].room,true),Z=pt(sg[k].a,sg[k].room,false);if(!A||!Z)continue;
+    const dn=Z.t>=A.t,s=dn?1:-1,y1=dn?A.b:A.t,y2=dn?Z.t:Z.b,dy=s*Math.max(16,Math.abs(y2-y1)/2);
+    p+=`<path d="M${f1(A.x)} ${f1(y1)}C${f1(A.x)} ${f1(y1+dy)} ${f1(Z.x)} ${f1(y2-dy)} ${f1(Z.x)} ${f1(y2-s)}" marker-end="url(#tfla)"/><circle cx="${f1(A.x)}" cy="${f1(y1)}" r="3.5"/>`;
+  }
+  const f=document.createElementNS('http://www.w3.org/2000/svg','svg');f.id='tlflow';f.setAttribute('aria-hidden','true');
+  f.setAttribute('width',bd.offsetWidth);f.setAttribute('height',bd.offsetHeight);
+  f.innerHTML=`<defs><marker id="tfla" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>${p}`;
+  bd.appendChild(f);
+}
+$('#tl').addEventListener('mouseover',e=>{if(TLD?.on||TLBK?.on||TLP?.on)return;const b=e.target.closest('.tbar[data-c]'),id=b?b.dataset.c:'';if(id&&MOVED.has(id))tlFlowOn(id);else if(TLF!=null&&id!==TLF)tlFlowOff()});
+$('#tl').addEventListener('mouseleave',tlFlowOff);
 function tlGo(n){if(!TL)return;const w=$('#tlw');w.scrollLeft=Math.max(0,(n-TL.a)*TL.px-(w.clientWidth-TLW)*0.25)}
 function paintTlClip(){$$('#tl .tbar[data-c]').forEach(b=>b.classList.toggle('clip',b.dataset.c===CLIP))}
 // 포인터 위치 → 날짜·줄
@@ -1865,7 +1891,7 @@ $('#tlw').addEventListener('pointerdown',e=>{
 });
 addEventListener('pointermove',e=>{
   if(!TLP)return;const dx=e.clientX-TLP.x,dy=e.clientY-TLP.y,w=$('#tlw');
-  if(!TLP.on){if(Math.abs(dx)+Math.abs(dy)<4)return;TLP.on=true;w.classList.add('tpan');closeCtx()}
+  if(!TLP.on){if(Math.abs(dx)+Math.abs(dy)<4)return;TLP.on=true;w.classList.add('tpan');closeCtx();tlFlowOff()}
   w.scrollLeft=TLP.sl-dx;w.scrollTop=TLP.st-dy;
 });
 const tlPanEnd=()=>{if(!TLP)return;const on=TLP.on;TLP=null;$('#tlw').classList.remove('tpan');if(on){tlSkip=true;setTimeout(()=>{tlSkip=false},0)}};
@@ -1913,7 +1939,7 @@ $('#tl').addEventListener('pointerdown',e=>{
 });
 addEventListener('pointermove',e=>{
   if(!TLD)return;
-  if(!TLD.on){if(Math.abs(e.clientX-TLD.x)+Math.abs(e.clientY-TLD.y)<5)return;TLD.on=true;TLD.el.classList.add('drag');$('#tl').classList.add('tdrag');closeCtx()}
+  if(!TLD.on){if(Math.abs(e.clientX-TLD.x)+Math.abs(e.clientY-TLD.y)<5)return;TLD.on=true;tlFlowOff();TLD.el.classList.add('drag');$('#tl').classList.add('tdrag');closeCtx()}
   const at=tlAt(e.clientX,e.clientY);if(at){TLD.n1=at.n;if(at.col)TLD.col1=at.col.id}
   // 회의실 줄 위에서는 놓을 수 없습니다 (과정은 강의실·비대면·임시 줄에만)
   const p=at?.meetRow?{bad:'회의실 줄에는 과정을 옮길 수 없습니다'}:bdPlan(TLD);TLD.p=p;
