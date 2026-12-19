@@ -220,10 +220,11 @@ body.rzing,body.rzing *{cursor:col-resize!important;user-select:none}
 /* ── 강의장 변경: 옮겨 온 첫날 ↪, 옮기기 전 날 →강의장, 마우스를 올리면 점선 화살표 ── */
 .g tr>td.k.mvin{font-weight:600}
 .tg.tgm{border-color:var(--red);color:var(--red);font-weight:600}
-#flow{position:absolute;left:0;top:0;pointer-events:none;z-index:1;overflow:visible}
-#flow path{fill:none;stroke:var(--red);stroke-width:2;stroke-dasharray:6 4;stroke-linecap:round}
-#flow marker path{fill:var(--red);stroke:none}
-#flow circle{fill:var(--red)}
+#flow,#tlflow{position:absolute;left:0;top:0;pointer-events:none;z-index:1;overflow:visible}
+#tlflow{z-index:2}
+#flow path,#tlflow path{fill:none;stroke:var(--red);stroke-width:2;stroke-dasharray:6 4;stroke-linecap:round}
+#flow marker path,#tlflow marker path{fill:var(--red);stroke:none}
+#flow circle,#tlflow circle{fill:var(--red)}
 .g.flowing td.k:not(.lk),.g.flowing td.off:not(.lk),.g.flowing .sub:not(.lk){opacity:.3}
 .g td.lk,.g .sub.lk{outline:1.5px solid var(--c);outline-offset:-1.5px}
 .lg .mvl{position:relative;width:24px;height:0;border:0;border-top:2px dashed var(--red);border-radius:0;margin-right:4px}
@@ -810,6 +811,9 @@ button.use1:hover{border-color:var(--c)}
 .tbar.drag{z-index:6;opacity:.92;box-shadow:0 6px 18px rgba(0,0,0,.18),inset 3px 0 0 var(--c);cursor:grabbing}
 .tbar.drag.bad{box-shadow:0 6px 18px rgba(0,0,0,.18),inset 0 0 0 2px var(--red)}
 #tl.tdrag .tbar:not(.drag){opacity:.55}
+/* 강의장 변경 과정에 마우스를 올렸을 때: 그 과정 막대만 또렷하게 */
+#tl.flowing .tbar:not(.lk){opacity:.35}
+#tl .tbar.lk{outline:1.5px solid var(--c);outline-offset:0;z-index:2}
 #tltip{position:fixed;z-index:70;pointer-events:none;max-width:340px;padding:7px 11px;border-radius:10px;background:var(--bg);color:var(--ink2);border:1px solid var(--hair);box-shadow:var(--sh2);font-size:13px}
 #tltip[hidden]{display:none}
 .tlbar{gap:8px}
