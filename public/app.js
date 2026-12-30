@@ -123,7 +123,16 @@ function norm(o){
 // 브라우저에는 화면 설정(VKEY)만 저장합니다. 운영 데이터는 NeonDB에만 있습니다.
 // 접속 키는 탭을 닫으면 지워지는 sessionStorage에 둡니다. KEY·CKEY·PKEY는 예전 버전이 남긴 값을 정리할 때만 읽습니다.
 const VKEY='hk-classroom-view-v1',KKEY='hk-classroom-key',CKEY='hk-classroom-db-cache-v1',PKEY='hk-classroom-pending-v1';
-const MODE={db:false,preview:false,offline:false,key:'',rev:0,pending:null,busy:false,fail:0,status:'boot',err:'',at:'',localLeft:0};
+const MODE={db:false,preview:false,offline:false,key:'',rev:0,pending:null,busy:false,fail:0,status:'boot',err:'',at:'',localLeft:0,api:0};
+// 화면(public 파일) 버전: 고칠 때마다 날짜를 올립니다. 서버(src 파일) 버전은 /api/state가 알려 주는 API 번호로 따로 확인합니다
+const APP_VERSION='2026.12.30',CHANGES=[
+  ['2026.12.30','현황표 보기 설정 메뉴(도구 막대 한 줄) · KDT·KND 단위기간 정보 · 버전 표시'],
+  ['2026.12.19','타임라인 강의장 변경 화살표'],
+  ['2026.12.18','과정 일정 CSV 가져오기 · 현황표 강사·멘토 이름 · 비대면 수업일 빗금 표시'],
+  ['2026.12.17','회의실 현황표·회의실 관리 · 시설 구분 · 전체보기 · 강사정보·시설 정보 정렬과 순서 바꾸기'],
+  ['2026.12.16','강사·멘토 배정 · 강사정보 · 타임라인'],
+];
+const VOPT=[['vU','미사용 강의장'],['vT','임시 강의장'],['vW','주말 숨기기'],['vC','누적시간'],['vS','강사·멘토'],['vO','비대면']];
 function readJSON(k){try{const t=localStorage.getItem(k);return t?JSON.parse(t):null}catch(e){return null}}
 const drop=k=>{try{localStorage.removeItem(k)}catch(e){}};
 function viewPrefs(){const vw=readJSON(VKEY);return norm({v:4,view:vw&&typeof vw==='object'?vw:{}}).view}
@@ -311,6 +320,8 @@ function syncView(){
   $('#vY').value=+ym.slice(0,4);$('#vM').value=+ym.slice(5,7);$('#vN').value=v.months;
   $('#vY').title=$('#vM').title=allMode()?'선택한 달로 이동합니다':'';
   $('#vU').checked=v.unused;$('#vT').checked=v.temp;$('#vW').checked=v.hideWe;$('#vC').checked=v.cum;$('#vO').checked=v.online;$('#vS').checked=v.staff!==false;
+  {const on=VOPT.filter(([id])=>$('#'+id).checked).map(([,t])=>t),bg=$('#vBadge');bg.textContent=on.length||'';bg.hidden=!on.length;
+    $('#bView').title=`보기 설정 · ${on.length?'켜짐: '+on.join(', '):'모두 꺼짐'}`;$('#bView').setAttribute('aria-label',`보기 설정, ${on.length}개 켜짐`)}
   $$('input[name=mb]').forEach(x=>x.checked=x.value===v.mb);$('#p-board').classList.toggle('mday',v.mb!=='grid');
 }
 // ── 휴대폰 '날짜별' 보기: 고른 날의 강의장마다 어떤 과정이 있는지 카드로 보여 줍니다 ──
@@ -646,6 +657,11 @@ const ymTxt=([y,m])=>`${y}.${String(m).padStart(2,'0')}`;
 const wonT=n=>Number(n).toLocaleString('ko-KR')+'원';
 // 만 1개월: 시작일의 k개월 뒤 같은 날의 전날까지 (그 달에 같은 날이 없으면 그 달 말일까지)
 function unitEnd(s,k){const[y,m,d]=ymdOf(s),[ty,tm]=addMo(y,m,k);return d<=mdays(ty,tm)?dayN(ty,tm,d)-1:dayN(ty,tm,mdays(ty,tm))}
+// 단위기간: 시작일부터 만 1개월씩. 기간마다 수업일·수업시간(특정일 시간 반영)과 지급 예정월(시작일이 14일 이전이면 단위기간 종료월, 15일 이후면 그 익월)
+function unitRows(r){const sd=ymdOf(r.start)[2],rows=[];
+  for(let k=1,a=r.start;a<=r.end&&k<400;k++){const ne=unitEnd(r.start,k),e=Math.min(ne,r.end),ds=r.days.filter(d=>d.n>=a&&d.n<=e),h=ds.reduce((x,d)=>x+d.h,0),[py,pm]=ymdOf(e);
+    rows.push({label:`${k}단위기간`,from:a,to:e,days:ds.length,h,pay:addMo(py,pm,sd<=14?0:1)});a=ne+1}
+  return rows}
 function feeOf(c,r){
   const p=c&&c.pid?S.programs.find(x=>x.id===c.pid):null;if(r===undefined)r=SCH.get(c.id);
   if(!p)return{ok:false,note:'과정 정보 없음'};
@@ -660,8 +676,7 @@ function feeOf(c,r){
   const amt=h=>Math.floor(h*p.price*c.trainees+1e-6),[sy,sm,sd]=ymdOf(r.start),[ey,em]=ymdOf(r.end),rows=[];
   if(p.biz==='KDT'){
     // 단위기간마다 그 기간의 수업시간(특정일 시간 반영) × 단가 × 수강생. 시작일이 14일 이전이면 단위기간 종료월, 15일 이후면 그 익월 지급
-    for(let k=1,a=r.start;a<=r.end&&k<400;k++){const ne=unitEnd(r.start,k),e=Math.min(ne,r.end),ds=r.days.filter(d=>d.n>=a&&d.n<=e),h=ds.reduce((x,d)=>x+d.h,0),[py,pm]=ymdOf(e);
-      rows.push({label:`${k}단위기간`,from:a,to:e,days:ds.length,h,amount:amt(h),pay:addMo(py,pm,sd<=14?0:1)});a=ne+1}
+    for(const u of unitRows(r))rows.push({...u,amount:amt(u.h)});
   }else if(p.biz==='KND'){
     // 총 훈련비의 50%(선지급): 개강일이 15일 이전이면 개강월 익익월(16일 이후는 한 달 뒤로 가정), 나머지 50%: 종료월 익월
     const all=amt(r.total),a1=Math.floor(all*0.5);
@@ -683,8 +698,20 @@ function feeHTML(f,compact,cid){
   if(!f.ok)return`<p class="muted" style="margin:0">${esc(f.note)}${f.na&&f.price!=null?` · 단가 ${won(f.price)}는 저장만 해 둡니다`:''}</p>`;
   if(f.simple)return`<div class="fhd"><p class="fsum"><b>${wonT(f.total)}</b> · ${f.biz} 총 훈련비</p>${cp}</div><p style="margin:0">단가 ${won(f.price)} × 수강생 ${f.n}명${f.h!=null?` × 훈련시간 ${fh(f.h)}시간`:''} = <b>${wonT(f.total)}</b></p><p class="hint">${feeRule(f)}. 원 미만은 버립니다.</p>`;
   return`<div class="fhd"><p class="fsum"><b>${wonT(f.total)}</b> · ${f.biz} · 단가 ${won(f.price)} × 수강생 ${f.n}명 × ${fh(f.hours)}시간</p>${cp}</div>
-  <div class="scroll"><table class="tb feet"><thead><tr><th>구분</th><th>기간</th>${compact?'':'<th class="num">훈련일</th>'}<th class="num">시간</th><th class="num">금액</th><th>지급 예정</th></tr></thead><tbody>${f.rows.map(x=>`<tr><td class="nw">${x.label}</td><td class="nw">${per(x)}</td>${compact?'':`<td class="num">${x.days}일</td>`}<td class="num">${fh(x.h)}</td><td class="num">${wonT(x.amount)}</td><td class="nw">${ymTxt(x.pay)}</td></tr>`).join('')}<tr class="ft"><td colspan="${compact?2:3}"><b>합계</b></td><td class="num">${f.biz==='KDT'?`<b>${fh(f.hours)}</b>`:''}</td><td class="num"><b>${wonT(f.total)}</b></td><td></td></tr></tbody></table></div>
+  <div class="scroll"><table class="tb feet${compact?' stk':''}"><thead><tr><th>구분</th><th>기간</th>${compact?'':'<th class="num">훈련일</th>'}<th class="num">시간</th><th class="num">금액</th><th>지급 예정</th></tr></thead><tbody>${f.rows.map(x=>`<tr><td class="nw">${x.label}</td><td class="nw upd">${per(x)}</td>${compact?'':`<td class="num">${x.days}일</td>`}<td class="num" data-l="시간">${fh(x.h)}</td><td class="num" data-l="금액">${wonT(x.amount)}</td><td class="nw" data-l="지급">${ymTxt(x.pay)}</td></tr>`).join('')}<tr class="ft"><td colspan="${compact?2:3}"><b>합계</b></td>${f.biz==='KDT'?`<td class="num" data-l="시간"><b>${fh(f.hours)}</b></td>`:'<td class="num"></td>'}<td class="num" data-l="금액"><b>${wonT(f.total)}</b></td><td></td></tr></tbody></table></div>
   <p class="hint">${feeRule(f)}. 원 미만은 버립니다.</p>`;
+}
+function unitHTML(biz,r,f){
+  if(!r)return'<p class="muted" style="margin:0">일정 미정</p>';
+  const kdt=biz==='KDT',money=kdt&&f.ok,rows=money?f.rows:unitRows(r),sd=ymdOf(r.start)[2],
+    per=x=>`<span>${toS(x.from).slice(2).replace(/-/g,'.')} ~</span> <span>${toS(x.to).slice(2).replace(/-/g,'.')}</span>`,
+    tD=rows.reduce((a,x)=>a+x.days,0),tH=rows.reduce((a,x)=>a+x.h,0);
+  const top=kdt?(money?`<div class="fhd"><p class="fsum"><b>${wonT(f.total)}</b> · KDT · 단가 ${won(f.price)} × 수강생 ${f.n}명 × ${fh(f.hours)}시간</p></div>`:`<p class="muted" style="margin:0 0 6px">${esc(f.note||'')} · 단가와 수강생을 넣으면 금액이 계산됩니다</p>`)
+    :`<p class="fsum">단위기간 <b>${rows.length}</b>개 · ${fh(tH)}시간 · ${tD}일</p>`;
+  const rule=kdt?(money?feeRule(f)+'. 원 미만은 버립니다.':`단위기간(시작일부터 만 1개월)마다 그 기간의 수업시간으로 계산합니다. 시작일이 ${sd}일이라 ${sd<=14?'단위기간이 끝나는 달':'단위기간이 끝나는 달의 다음 달'}에 지급됩니다.`)
+    :`단위기간은 시작일부터 만 1개월입니다. 지급 예정은 시작일이 ${sd}일이라 ${sd<=14?'단위기간이 끝나는 달':'단위기간이 끝나는 달의 다음 달'}입니다(KDT와 같은 기준). 금액은 아래 훈련비에서 확인하세요.`;
+  return`${top}<div class="scroll"><table class="tb feet unit stk"><thead><tr><th>구분</th><th>기간</th><th class="num">시간</th><th class="num">일</th>${kdt?'<th class="num">금액</th>':''}<th>지급 예정</th></tr></thead><tbody>${rows.map(x=>`<tr><td class="nw">${x.label}</td><td class="upd">${per(x)}</td><td class="num" data-l="시간">${fh(x.h)}</td><td class="num" data-l="일">${x.days}일</td>${kdt?`<td class="num" data-l="금액">${money?wonT(x.amount):'—'}</td>`:''}<td class="nw" data-l="지급">${ymTxt(x.pay)}</td></tr>`).join('')}<tr class="ft"><td colspan="2"><b>합계</b></td><td class="num" data-l="시간"><b>${fh(tH)}</b></td><td class="num" data-l="일"><b>${tD}일</b></td>${kdt?(money?`<td class="num" data-l="금액"><b>${wonT(f.total)}</b></td>`:'<td></td>'):''}<td></td></tr></tbody></table></div>
+  <p class="hint">${rule}</p>`;
 }
 function showFee(c){const f=feeOf(c);ask(`훈련비 · ${lab(c)}`,feeHTML(f,false,f.ok?c.id:''),[{t:'닫기',v:null,p:1}])}
 function feeAOA(c){const f=feeOf(c),head=[lab(c),f.biz||''];
@@ -948,7 +975,8 @@ function openEditor(id,preset,copy){
     <label class="f">메모<textarea id="f-memo" rows="2"></textarea></label>
   </div><div>
     <div class="res" id="e-res" aria-live="polite"></div>
-    <fieldset><legend>훈련비</legend><div id="e-fee"></div></fieldset>
+    <fieldset id="e-unitf" hidden><legend>단위기간 정보</legend><div id="e-unit"></div></fieldset>
+    <fieldset id="e-feef"><legend>훈련비</legend><div id="e-fee"></div></fieldset>
     <fieldset class="schf"><legend>일정 CSV <small>휴강·특정일이 많을 때</small></legend>
       <div class="srow"><button type="button" class="btn sm dlb" id="c-sample" title="과정일정_예시.csv · 이 과정 날짜로 채운 예시"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>예시 CSV 내려받기</button><button type="button" class="btn sm" id="c-csv">일정 CSV 가져오기</button><input type="file" id="c-file" accept=".csv,text/csv" hidden></div>
       <p class="hint csvh">휴강일·특정일 교육시간·비대면·휴일훈련·강의장 변경을 한꺼번에 넣습니다. <b>예시 CSV 내려받기</b>로 받은 <code>과정일정_예시.csv</code>(이 과정 날짜로 채워짐)를 고쳐 <b>일정 CSV 가져오기</b>를 누르세요.<br>열: <b>구분</b>(휴강·시간변경·비대면·휴일훈련·강의장변경), <b>시작일</b>, 종료일(비우면 하루, 강의장변경은 ‘끝까지’도 가능), 교육시간(비우면 1일 훈련시간), 강의장(강의장변경일 때 옮겨 갈 강의장 이름), 사유. 가져온 내용은 아래 목록에 들어가고 <b>저장</b>을 눌러야 반영됩니다.</p>
@@ -1049,7 +1077,9 @@ function updateRes(){
     }
   }
   $('#e-res').innerHTML=h;
-  {const fe=$('#e-fee');if(fe)fe.innerHTML=feeHTML(feeOf(E,r),true)}
+  // KDT: 훈련비 대신 '단위기간 정보'(금액 포함) · KND: '단위기간 정보'(금액 없이) + 기존 '훈련비' · 그 밖의 사업: '훈련비'
+  {const fe=$('#e-fee'),uf=$('#e-unitf'),ff=$('#e-feef');if(fe&&uf&&ff){const biz=(E.pid&&S.programs.find(x=>x.id===E.pid)?.biz)||'',f=feeOf(E,r),u=biz==='KDT'||biz==='KND';
+    uf.hidden=!u;ff.hidden=biz==='KDT';$('#e-unit').innerHTML=u?unitHTML(biz,r,f):'';fe.innerHTML=biz==='KDT'?'':feeHTML(f,true)}}
   const inSpan=d=>r&&toN(d)>=r.start&&toN(d)<=r.end,range=g=>{const a=g.it[0].d,b=g.it.at(-1).d;return g.it.length>1?`${ymdw(a)} ~ ${ymdw(b)} · ${g.it.length}일`:ymdw(a)};
   OG=grp(E.offs,(a,b)=>a.m===b.m);
   $('#o-list').innerHTML=OG.length?OG.map((g,i)=>{const note=g.it.every(o=>!isWork(toN(o.d)))?'원래 쉬는 날':r&&g.it.every(o=>!inSpan(o.d))?'기간 밖':'';return`<li class="${note?'out':''}${isEd('o',g)?' ing':''}"><span class="dt">${range(g)}</span><span class="mm">${esc(g.it[0].m)}${note?`<em>${note}</em>`:''}</span><span class="xb"><button type="button" class="btn sm" data-oe="${i}">수정</button><button type="button" class="btn sm" data-og="${i}">삭제</button></span></li>`}).join(''):'<li class="emp">없음</li>';
@@ -1414,10 +1444,17 @@ async function api(path,opt={}){
 }
 // 서버(src/core.js)가 화면보다 예전 버전이면 새 항목(회의실 구분·예약·강사 순서)을 모르고 버리므로 저장을 막습니다
 const API_NEED=10;
-function applyServer(st){MODE.rev=st.revision;MODE.oldApi=(+st.api||0)<API_NEED;S=norm({...st,v:4,view:S.view});save()}
+function applyServer(st){MODE.rev=st.revision;MODE.api=+st.api||0;MODE.oldApi=MODE.api<API_NEED;S=norm({...st,v:4,view:S.view});save()}
 function setSync(st,err){MODE.status=st;MODE.err=err||'';if(st==='saved'){const d=new Date();MODE.at=pad(d.getHours())+':'+pad(d.getMinutes())}const b=$('#sync');if(!b)return;
   const t={preview:'예시 화면 · 저장 안 됨',saving:'DB에 저장 중…',saved:'DB 저장됨 · '+MODE.at,error:'저장 안 됨 · 다시 시도',offline:'연결 끊김 · 읽기 전용'}[st]||'';
-  b.textContent=t;b.className='sync s-'+st;b.title=st==='error'||st==='offline'?MODE.err:st==='preview'?'NeonDB에 연결되지 않은 예시 화면이라 아무것도 저장되지 않습니다':'NeonDB에 저장됩니다. 다른 사람이 바꾼 내용은 1분마다 불러옵니다.'}
+  renderVer();b.textContent=t;b.className='sync s-'+st;b.title=st==='error'||st==='offline'?MODE.err:st==='preview'?'NeonDB에 연결되지 않은 예시 화면이라 아무것도 저장되지 않습니다':'NeonDB에 저장됩니다. 다른 사람이 바꾼 내용은 1분마다 불러옵니다.'}
+// 버전 정보: 머리글 제목 옆 'v…' 버튼과 공휴일·백업 탭의 '버전 정보' 카드
+function verHTML(){
+  const srv=!MODE.db?'<span class="muted">연결 안 됨 (예시 화면)</span>':!MODE.api?'<span class="muted">확인 중…</span>':MODE.oldApi?`<span class="bad">API ${MODE.api} · 서버 파일이 오래됐습니다 (src 파일을 다시 배포해 주세요, 필요 ${API_NEED} 이상)</span>`:`API ${MODE.api} <span class="okt">· 화면과 맞음</span>`;
+  return`<dl class="verl"><div><dt>화면</dt><dd><b>v${APP_VERSION}</b> <span class="muted">(public 파일)</span></dd></div><div><dt>서버</dt><dd>${srv}</dd></div><div><dt>저장</dt><dd>${MODE.db?'NeonDB':'이 브라우저 (예시)'}</dd></div></dl>
+  <details class="chg"><summary>변경 기록</summary><ul>${CHANGES.map(([v,t])=>`<li><b>v${v}</b> ${esc(t)}</li>`).join('')}</ul></details>`}
+function renderVer(){for(const b of $$('.ver')){b.textContent='v'+APP_VERSION;b.title=`강의장 사용 관리 v${APP_VERSION}${MODE.api?` · 서버 API ${MODE.api}`:''} · 눌러서 버전 정보 보기`;b.classList.toggle('bad',!!(MODE.db&&MODE.oldApi))}
+  const c=$('#verInfo');if(c){const o=c.querySelector('details.chg')?.open;c.innerHTML=verHTML();if(o)c.querySelector('details.chg').open=true}}
 function lostNote(lost){if(lost.length)toast(`다른 사람이 먼저 바꾼 ${lost.length}건은 DB 내용을 유지했습니다: ${lost.slice(0,3).join(', ')}${lost.length>3?' 외':''}`)}
 async function flush(){
   if(!MODE.db||MODE.busy||!MODE.pending)return;
@@ -2260,6 +2297,14 @@ const shiftM=d=>{if(allMode())return jumpYM(addM(toS(topN).slice(0,7),d));setFro
 /* ---------- events ---------- */
 $('#vY').onchange=$('#vM').onchange=()=>{const ym=$('#vY').value+'-'+pad($('#vM').value);if(allMode())jumpYM(ym);else setFrom(ym)};
 $('#vN').onchange=()=>{const v=+$('#vN').value;if(v>0&&allMode())S.view.from=toS(topN).slice(0,7);if(v>0&&S.view.months>0)topN=toN(S.view.from+'-01');setView('months',v)};
+// 보기 설정 메뉴 (PC): 버튼으로 열고, 바깥을 누르거나 Esc·탭 이동으로 닫습니다. 휴대폰에서는 '보기' 패널 안에 늘 펼쳐 둡니다
+const vpOpen=()=>$('#vwrap').classList.contains('open');
+function vpopSet(o){$('#vwrap').classList.toggle('open',o);$('#bView').setAttribute('aria-expanded',String(o))}
+$('#bView').onclick=()=>vpopSet(!vpOpen());
+document.addEventListener('pointerdown',e=>{if(vpOpen()&&!e.target.closest('#vwrap'))vpopSet(false)},true);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&vpOpen()){e.stopImmediatePropagation();vpopSet(false);$('#bView').focus()}},true);
+addEventListener('hashchange',()=>{if(vpOpen())vpopSet(false)});
+$$('.ver').forEach(b=>b.onclick=()=>ask('버전 정보',verHTML(),[{t:'닫기',v:null,p:1}]));
 $('#vT').onchange=e=>setView('temp',e.target.checked);
 $('#vU').onchange=e=>setView('unused',e.target.checked);
 $('#vO').onchange=e=>setView('online',e.target.checked);
@@ -2292,6 +2337,7 @@ $('#rCopy').onclick=()=>copyAOA(roomsAOA(),'시설 목록을');
 $('#hCopy').onclick=()=>copyAOA(holidaysAOA(),`${hy}년 공휴일을`);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fcopy]');if(!b)return;const c=S.courses.find(x=>x.id===b.dataset.fcopy);if(c)copyAOA(feeAOA(c),'훈련비 내역을')});
 $('#bXlsx').onclick=saveXlsx;
+$('#vpCopy').onclick=()=>{vpopSet(false);$('#bCopy').click()};$('#vpXlsx').onclick=()=>{vpopSet(false);saveXlsx()};
 $('#grid').addEventListener('pointerdown',e=>{const hd=e.target.closest('.rz');if(!hd)return;e.preventDefault();e.stopPropagation();RZ={k:hd.dataset.k,x:e.clientX,w:hd.parentElement.offsetWidth,hd};hd.classList.add('on');document.body.classList.add('rzing');try{hd.setPointerCapture(e.pointerId)}catch(x){}});
 $('#grid').addEventListener('pointermove',e=>{if(!RZ)return;const w=Math.max(RZ.k==='s1'?22:32,Math.min(800,Math.round(RZ.w+e.clientX-RZ.x)));if(!S.view.colW)S.view.colW={};S.view.colW[RZ.k]=w;colRules();updSticky()});
 const endRZ=()=>{if(!RZ)return;RZ.hd.classList.remove('on');document.body.classList.remove('rzing');RZ=null;save();justRZ=true;setTimeout(()=>{justRZ=false},0)};
