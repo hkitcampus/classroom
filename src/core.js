@@ -3,7 +3,7 @@
 // run(queries) 가 하나의 트랜잭션으로 실행해 각 쿼리의 행 배열을 돌려준다고 가정합니다.
 
 // 화면(app.js)과 서버(core.js)가 같은 버전인지 맞춰 보는 번호. 화면은 이보다 낮으면 저장을 막고 다시 배포하라고 알립니다
-export const API_VERSION = 10;
+export const API_VERSION = 12;
 const LIMIT = { rooms: 300, programs: 3000, courses: 5000, holidays: 3000, days: 500, inst: 3000, staff: 3000, books: 20000 };
 
 class ApiError extends Error {
@@ -27,8 +27,8 @@ const lastByKey = (items, key) => [...new Map(items.map((x) => [x[key], x])).val
 const STATE_QUERIES = [
   { text: 'SELECT revision::int AS revision FROM app_meta WHERE id = 1' },
   { text: 'SELECT id, kind, name, capacity::float8 AS cap, area::float8 AS area, room_no AS ho, hidden FROM rooms ORDER BY kind, sort_order, id' },
-  { text: 'SELECT id, code, business AS biz, name, short_name AS short, total_hours::float8 AS total, unit_price AS price, is_sample AS ex, hidden FROM programs ORDER BY code, name, id' },
-  { text: "SELECT id, coalesce(program_id, '') AS pid, name, short_name AS short, cohort, total_hours::float8 AS total, daily_hours::float8 AS daily, color, coalesce(room_id, '') AS room, coalesce(start_date::text, '') AS start, memo, is_sample AS ex, delivery AS mode, trainees, hidden, cut_hours::float8 AS cut FROM courses ORDER BY created_at, id" },
+  { text: 'SELECT id, code, business AS biz, name, short_name AS short, total_hours::float8 AS total, unit_price AS price, is_sample AS ex, hidden, kdt_group AS kg, kdt_field AS kf, kdt_job AS kj FROM programs ORDER BY code, name, id' },
+  { text: "SELECT id, coalesce(program_id, '') AS pid, name, short_name AS short, cohort, total_hours::float8 AS total, daily_hours::float8 AS daily, color, coalesce(room_id, '') AS room, coalesce(start_date::text, '') AS start, memo, is_sample AS ex, delivery AS mode, trainees, hidden, cut_hours::float8 AS cut, tentative AS tent FROM courses ORDER BY created_at, id" },
   { text: 'SELECT course_id AS c, day::text AS d, memo AS m FROM course_off_days ORDER BY day' },
   { text: 'SELECT course_id AS c, day::text AS d, hours::float8 AS h, memo AS m, delivery AS mode FROM course_hour_overrides ORDER BY day' },
   { text: 'SELECT day::text AS d, name AS n FROM holidays ORDER BY day' },
@@ -80,7 +80,9 @@ function cleanProgram(p) {
   if (!(total > 0 && total <= 100000)) bad('총시간');
   const price = numOrNull(p.price);
   if (price !== null && !(price >= 0 && price <= 10000000)) bad('단가');
-  return { id: p.id, code: text(p.code, 20), biz: text(p.biz, 20).trim() || '기타', name, short: text(p.short, 40), total, price: price === null ? null : Math.round(price), ex: !!p.ex, hidden: !!p.hidden };
+  return { id: p.id, code: text(p.code, 20), biz: text(p.biz, 20).trim() || '기타', name, short: text(p.short, 40), total, price: price === null ? null : Math.round(price), ex: !!p.ex, hidden: !!p.hidden,
+    // KDT 훈련직종(전략산업 분야 연계표): 구분 · 산업분야 · 국기직종 (KDT가 아니면 비움)
+    kg: text(p.kg, 20).trim(), kf: text(p.kf, 30).trim(), kj: text(p.kj, 60).trim() };
 }
 
 function cleanCourse(c) {
@@ -127,7 +129,7 @@ function cleanCourse(c) {
     const r = o.r === 'm' ? 'm' : 't';
     return { d: o.d, p: o.p, r, h, k: `${o.d}|${o.p}|${r}` };
   }), 'k');
-  return { id: c.id, pid, name, short: text(c.short, 40), cohort: text(c.cohort, 30), total, daily, color, room, start, memo: text(c.memo, 2000), ex: !!c.ex, mode, offs, ovs, mvs, trainees, hidden: !!c.hidden, cut, staff };
+  return { id: c.id, pid, name, short: text(c.short, 40), cohort: text(c.cohort, 30), total, daily, color, room, start, memo: text(c.memo, 2000), ex: !!c.ex, mode, offs, ovs, mvs, trainees, hidden: !!c.hidden, cut, tent: !!c.tent, staff };
 }
 
 function cleanInst(x) {
@@ -184,12 +186,13 @@ export function buildSyncQueries(ops) {
   }
   if (progsUp.length) {
     q.push({
-      text: `INSERT INTO programs (id, code, business, name, short_name, total_hours, unit_price, is_sample, hidden, updated_at)
-        SELECT u.id, u.code, u.biz, u.name, u.short, u.total, u.price, u.ex, u.hidden, now()
-        FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::numeric[], $7::int[], $8::bool[], $9::bool[]) AS u (id, code, biz, name, short, total, price, ex, hidden)
+      text: `INSERT INTO programs (id, code, business, name, short_name, total_hours, unit_price, is_sample, hidden, kdt_group, kdt_field, kdt_job, updated_at)
+        SELECT u.id, u.code, u.biz, u.name, u.short, u.total, u.price, u.ex, u.hidden, u.kg, u.kf, u.kj, now()
+        FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::numeric[], $7::int[], $8::bool[], $9::bool[], $10::text[], $11::text[], $12::text[]) AS u (id, code, biz, name, short, total, price, ex, hidden, kg, kf, kj)
         ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, business = EXCLUDED.business, name = EXCLUDED.name, short_name = EXCLUDED.short_name,
-          total_hours = EXCLUDED.total_hours, unit_price = EXCLUDED.unit_price, is_sample = EXCLUDED.is_sample, hidden = EXCLUDED.hidden, updated_at = now()`,
-      params: ['id', 'code', 'biz', 'name', 'short', 'total', 'price', 'ex', 'hidden'].map((k) => progsUp.map((p) => p[k])),
+          total_hours = EXCLUDED.total_hours, unit_price = EXCLUDED.unit_price, is_sample = EXCLUDED.is_sample, hidden = EXCLUDED.hidden,
+          kdt_group = EXCLUDED.kdt_group, kdt_field = EXCLUDED.kdt_field, kdt_job = EXCLUDED.kdt_job, updated_at = now()`,
+      params: ['id', 'code', 'biz', 'name', 'short', 'total', 'price', 'ex', 'hidden', 'kg', 'kf', 'kj'].map((k) => progsUp.map((p) => p[k])),
     });
   }
   if (instUp.length) {
@@ -203,17 +206,17 @@ export function buildSyncQueries(ops) {
   if (coursesUp.length) {
     const ids = coursesUp.map((c) => c.id);
     q.push({
-      text: `INSERT INTO courses (id, program_id, trainees, hidden, cut_hours, name, short_name, cohort, total_hours, daily_hours, color, room_id, start_date, memo, is_sample, delivery, updated_at)
-        SELECT u.id, p.id, u.trainees, u.hidden, u.cut, u.name, u.short, u.cohort, u.total, u.daily, u.color, r.id, u.start, u.memo, u.ex, u.mode, now()
-        FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::numeric[], $6::numeric[], $7::text[], $8::text[], $9::date[], $10::text[], $11::bool[], $12::text[], $13::text[], $14::int[], $15::bool[], $16::numeric[])
-          AS u (id, name, short, cohort, total, daily, color, room, start, memo, ex, mode, pid, trainees, hidden, cut)
+      text: `INSERT INTO courses (id, program_id, trainees, hidden, cut_hours, tentative, name, short_name, cohort, total_hours, daily_hours, color, room_id, start_date, memo, is_sample, delivery, updated_at)
+        SELECT u.id, p.id, u.trainees, u.hidden, u.cut, u.tent, u.name, u.short, u.cohort, u.total, u.daily, u.color, r.id, u.start, u.memo, u.ex, u.mode, now()
+        FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::numeric[], $6::numeric[], $7::text[], $8::text[], $9::date[], $10::text[], $11::bool[], $12::text[], $13::text[], $14::int[], $15::bool[], $16::numeric[], $17::bool[])
+          AS u (id, name, short, cohort, total, daily, color, room, start, memo, ex, mode, pid, trainees, hidden, cut, tent)
         LEFT JOIN rooms r ON r.id = u.room
         LEFT JOIN programs p ON p.id = u.pid
-        ON CONFLICT (id) DO UPDATE SET program_id = EXCLUDED.program_id, trainees = EXCLUDED.trainees, hidden = EXCLUDED.hidden, cut_hours = EXCLUDED.cut_hours, name = EXCLUDED.name, short_name = EXCLUDED.short_name, cohort = EXCLUDED.cohort,
+        ON CONFLICT (id) DO UPDATE SET program_id = EXCLUDED.program_id, trainees = EXCLUDED.trainees, hidden = EXCLUDED.hidden, cut_hours = EXCLUDED.cut_hours, tentative = EXCLUDED.tentative, name = EXCLUDED.name, short_name = EXCLUDED.short_name, cohort = EXCLUDED.cohort,
           total_hours = EXCLUDED.total_hours, daily_hours = EXCLUDED.daily_hours, color = EXCLUDED.color,
           room_id = EXCLUDED.room_id, start_date = EXCLUDED.start_date, memo = EXCLUDED.memo,
           is_sample = EXCLUDED.is_sample, delivery = EXCLUDED.delivery, updated_at = now()`,
-      params: ['id', 'name', 'short', 'cohort', 'total', 'daily', 'color', 'room', 'start', 'memo', 'ex', 'mode', 'pid', 'trainees', 'hidden', 'cut'].map((k) => coursesUp.map((c) => c[k])),
+      params: ['id', 'name', 'short', 'cohort', 'total', 'daily', 'color', 'room', 'start', 'memo', 'ex', 'mode', 'pid', 'trainees', 'hidden', 'cut', 'tent'].map((k) => coursesUp.map((c) => c[k])),
     });
     q.push({ text: 'DELETE FROM course_off_days WHERE course_id = ANY($1::text[])', params: [ids] });
     q.push({ text: 'DELETE FROM course_hour_overrides WHERE course_id = ANY($1::text[])', params: [ids] });
@@ -285,10 +288,10 @@ const BUMP = { text: 'UPDATE app_meta SET revision = revision + 1, updated_at = 
 // 같은 트랜잭션 안에서 행을 잠그고 확인하므로, 번호가 다르면 아무것도 바꾸지 않고 409를 돌려줍니다.
 const GUARD = (rev) => ({ text: 'SELECT 1 / (CASE WHEN revision = $1 THEN 1 ELSE 0 END) AS ok FROM app_meta WHERE id = 1 FOR UPDATE', params: [rev] });
 
-const MIGRATE = 'DB 구조 업데이트가 필요합니다. Neon SQL Editor에서 db/migrate-010-instructor-order.sql을 실행하세요.';
+const MIGRATE = 'DB 구조 업데이트가 필요합니다. Neon SQL Editor에서 db/migrate-012-kdt-jobs.sql을 실행하세요.';
 function explain(err) {
   const msg = String(err?.message || err);
-  if (/relation "?(programs|course_room_moves|instructors|course_staff|room_bookings)"? does not exist|column "?(program_id|trainees|hidden|cut_hours|sort_order)"? (of relation "?\w+"? )?does not exist|rooms_kind_check/i.test(msg)) return new ApiError(503, MIGRATE);
+  if (/relation "?(programs|course_room_moves|instructors|course_staff|room_bookings)"? does not exist|column "?(program_id|trainees|hidden|cut_hours|sort_order|tentative|kdt_group|kdt_field|kdt_job)"? (of relation "?\w+"? )?does not exist|rooms_kind_check/i.test(msg)) return new ApiError(503, MIGRATE);
   if (/relation "?(app_meta|rooms|courses|holidays)"? does not exist/i.test(msg)) {
     return new ApiError(503, 'DB 테이블이 없습니다. Neon SQL Editor에서 db/schema.sql을 먼저 실행하세요.');
   }
