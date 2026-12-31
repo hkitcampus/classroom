@@ -2,10 +2,10 @@
 -- Neon 콘솔 > SQL Editor 에 이 파일 내용 전체를 붙여넣고 Run 을 누르세요.
 -- 여러 번 실행해도 안전합니다. 이미 있는 테이블과 데이터는 그대로 둡니다.
 
--- 강의장과 임시 강의장 (kind = 'room' 운영 강의장, 'temp' 임시 강의장)
+-- 시설 (kind = 'room' 강의실, 'meeting' 회의실, 'temp' 임시 강의장)
 CREATE TABLE IF NOT EXISTS rooms (
   id          text PRIMARY KEY,
-  kind        text NOT NULL DEFAULT 'room' CHECK (kind IN ('room', 'temp')),
+  kind        text NOT NULL DEFAULT 'room' CHECK (kind IN ('room', 'temp', 'meeting')),
   name        text NOT NULL,
   capacity    integer CHECK (capacity >= 0),
   area        numeric(8,2) CHECK (area >= 0),
@@ -24,6 +24,9 @@ CREATE TABLE IF NOT EXISTS programs (
   total_hours  numeric(7,2) NOT NULL CHECK (total_hours > 0),
   unit_price   integer CHECK (unit_price >= 0),
   is_sample    boolean NOT NULL DEFAULT false,
+  kdt_group    text NOT NULL DEFAULT '',   -- KDT 훈련직종 연계표: 구분 (디지털·첨단제조·미래유망)
+  kdt_field    text NOT NULL DEFAULT '',   -- 산업분야 (전략산업 분야, 신기술 분야)
+  kdt_job      text NOT NULL DEFAULT '',   -- 국기직종 (舊 국가기간전략산업직종)
   created_at   timestamptz NOT NULL DEFAULT now(),
   updated_at   timestamptz NOT NULL DEFAULT now()
 );
@@ -48,6 +51,7 @@ CREATE TABLE IF NOT EXISTS courses (
   trainees     integer CHECK (trainees IS NULL OR trainees >= 0),
   hidden       boolean NOT NULL DEFAULT false,
   cut_hours    numeric(7,2) NOT NULL DEFAULT 0 CHECK (cut_hours >= 0),
+  tentative    boolean NOT NULL DEFAULT false,   -- 미확정 일정 (현황표·타임라인 모양만 다름)
   created_at   timestamptz NOT NULL DEFAULT now(),
   updated_at   timestamptz NOT NULL DEFAULT now()
 );
@@ -115,9 +119,13 @@ CREATE INDEX IF NOT EXISTS courses_program_idx ON courses (program_id);
 ALTER TABLE courses ADD COLUMN IF NOT EXISTS trainees integer CHECK (trainees IS NULL OR trainees >= 0);
 ALTER TABLE courses  ADD COLUMN IF NOT EXISTS hidden boolean NOT NULL DEFAULT false;
 ALTER TABLE programs ADD COLUMN IF NOT EXISTS hidden boolean NOT NULL DEFAULT false;
+ALTER TABLE programs ADD COLUMN IF NOT EXISTS kdt_group text NOT NULL DEFAULT '';
+ALTER TABLE programs ADD COLUMN IF NOT EXISTS kdt_field text NOT NULL DEFAULT '';
+ALTER TABLE programs ADD COLUMN IF NOT EXISTS kdt_job   text NOT NULL DEFAULT '';
 ALTER TABLE rooms    ADD COLUMN IF NOT EXISTS hidden boolean NOT NULL DEFAULT false;
 -- 덮어쓰기로 줄인 훈련시간(시간). 배정 과정의 총 훈련시간 = 과정 정보 훈련시간 − 이 값
 ALTER TABLE courses  ADD COLUMN IF NOT EXISTS cut_hours numeric(7,2) NOT NULL DEFAULT 0 CHECK (cut_hours >= 0);
+ALTER TABLE courses  ADD COLUMN IF NOT EXISTS tentative boolean NOT NULL DEFAULT false;
 
 -- 강사·멘토 명단 (강사정보 메뉴)
 CREATE TABLE IF NOT EXISTS instructors (
@@ -126,8 +134,10 @@ CREATE TABLE IF NOT EXISTS instructors (
   job         text NOT NULL DEFAULT '',   -- 교육직무
   org         text NOT NULL DEFAULT '',   -- 소속
   title       text NOT NULL DEFAULT '',   -- 직책
+  sort_order  integer NOT NULL DEFAULT 0, -- 강사정보 목록 순서
   updated_at  timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE instructors ADD COLUMN IF NOT EXISTS sort_order integer NOT NULL DEFAULT 0;
 -- 배정 과정의 날짜별 강사·멘토 투입 (hours가 비어 있으면 그날 훈련시간 전체)
 CREATE TABLE IF NOT EXISTS course_staff (
   course_id     text NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
@@ -138,6 +148,21 @@ CREATE TABLE IF NOT EXISTS course_staff (
   PRIMARY KEY (course_id, day, instructor_id, role)
 );
 CREATE INDEX IF NOT EXISTS course_staff_person_idx ON course_staff (instructor_id, day);
+-- 시설 구분: 예전 DB의 구분 제약(강의실·임시)을 회의실까지 받도록 새로 맞춥니다
+ALTER TABLE rooms DROP CONSTRAINT IF EXISTS rooms_kind_check;
+ALTER TABLE rooms ADD CONSTRAINT rooms_kind_check CHECK (kind IN ('room', 'temp', 'meeting'));
+-- 회의실 예약 (회의실 관리·회의실 현황표·타임라인)
+CREATE TABLE IF NOT EXISTS room_bookings (
+  id          text PRIMARY KEY,
+  room_id     text NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  start_day   date NOT NULL,
+  end_day     date NOT NULL,
+  user_name   text NOT NULL DEFAULT '',   -- 사용자
+  purpose     text NOT NULL DEFAULT '',   -- 사용목적
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  CHECK (end_day >= start_day)
+);
+CREATE INDEX IF NOT EXISTS room_bookings_room_idx ON room_bookings (room_id, start_day);
 -- 과정 정보와 연결되지 않은 기존 과정은 과정명·총시간이 같은 것끼리 과정 정보 하나로 묶어 연결합니다
 WITH grp AS (
   SELECT c.name, c.total_hours,
