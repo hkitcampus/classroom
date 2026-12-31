@@ -86,8 +86,8 @@ function norm(o){
   const s={v:4,
     rooms:roomsOf(o),
     temps:(o.temps||[]).filter(t=>t&&isT(t.id)).map(t=>({id:String(t.id),name:String(t.name||'임시')})),
-    programs:(o.programs||[]).filter(x=>x&&x.id).map(x=>({id:String(x.id),hidden:!!x.hidden,code:String(x.code||''),biz:String(x.biz||'').trim()||'기타',name:String(x.name||''),short:String(x.short||''),total:+x.total||0,price:x.price===null||x.price===''||x.price===undefined||!isFinite(+x.price)?null:Math.round(+x.price),ex:!!x.ex})),
-    courses:(o.courses||[]).filter(c=>c&&c.id).map(c=>({id:String(c.id),hidden:!!c.hidden,cut:Math.max(0,+c.cut||0),pid:typeof c.pid==='string'?c.pid:'',trainees:c.trainees==null||c.trainees===''||!isFinite(+c.trainees)?null:Math.max(0,Math.round(+c.trainees)),name:String(c.name||''),short:String(c.short||''),cohort:String(c.cohort||''),total:+c.total||0,daily:+c.daily||0,color:okColor(c.color),room:typeof c.room==='string'?c.room:'',start:isDate(c.start)?c.start:'',
+    programs:(o.programs||[]).filter(x=>x&&x.id).map(x=>({id:String(x.id),hidden:!!x.hidden,code:String(x.code||''),biz:String(x.biz||'').trim()||'기타',name:String(x.name||''),short:String(x.short||''),total:+x.total||0,price:x.price===null||x.price===''||x.price===undefined||!isFinite(+x.price)?null:Math.round(+x.price),ex:!!x.ex,kg:String(x.kg||''),kf:String(x.kf||''),kj:String(x.kj||'')})),
+    courses:(o.courses||[]).filter(c=>c&&c.id).map(c=>({id:String(c.id),hidden:!!c.hidden,tent:!!c.tent,cut:Math.max(0,+c.cut||0),pid:typeof c.pid==='string'?c.pid:'',trainees:c.trainees==null||c.trainees===''||!isFinite(+c.trainees)?null:Math.max(0,Math.round(+c.trainees)),name:String(c.name||''),short:String(c.short||''),cohort:String(c.cohort||''),total:+c.total||0,daily:+c.daily||0,color:okColor(c.color),room:typeof c.room==='string'?c.room:'',start:isDate(c.start)?c.start:'',
       offs:(c.offs||[]).filter(x=>x&&isDate(x.d)).map(x=>({d:x.d,m:String(x.m||'')})),
       ovs:(c.ovs||[]).filter(x=>x&&isDate(x.d)).map(x=>({d:x.d,h:x.h===null||x.h===''||x.h===undefined?null:Math.max(0,+x.h||0),m:String(x.m||''),mode:x.mode==='online'?'online':'face'})),
       mvs:(c.mvs||[]).filter(x=>x&&isDate(x.d)&&typeof x.room==='string'&&x.room).map(x=>({d:x.d,to:isDate(x.to)&&x.to>=x.d?x.to:'',room:x.room,m:String(x.m||'')})),
@@ -125,7 +125,9 @@ function norm(o){
 const VKEY='hk-classroom-view-v1',KKEY='hk-classroom-key',CKEY='hk-classroom-db-cache-v1',PKEY='hk-classroom-pending-v1';
 const MODE={db:false,preview:false,offline:false,key:'',rev:0,pending:null,busy:false,fail:0,status:'boot',err:'',at:'',localLeft:0,api:0};
 // 화면(public 파일) 버전: 고칠 때마다 날짜를 올립니다. 서버(src 파일) 버전은 /api/state가 알려 주는 API 번호로 따로 확인합니다
-const APP_VERSION='2026.12.30',CHANGES=[
+const APP_VERSION='2026.12.31.2',CHANGES=[
+  ['2026.12.31.2','KDT 과정 정보에 훈련직종(구분·산업분야·국기직종) 선택 · 배정 수정 창에 표시'],
+  ['2026.12.31','배정 확정·미확정 (미확정은 현황표·타임라인에서 점 무늬로 구분)'],
   ['2026.12.30','현황표 보기 설정 메뉴(도구 막대 한 줄) · KDT·KND 단위기간 정보 · 버전 표시'],
   ['2026.12.19','타임라인 강의장 변경 화살표'],
   ['2026.12.18','과정 일정 CSV 가져오기 · 현황표 강사·멘토 이름 · 비대면 수업일 빗금 표시'],
@@ -295,7 +297,7 @@ function renderNote(){
   const ex=S.courses.filter(c=>c.ex).length;let h='';
   if(MODE.preview)h+='<span>예시 화면입니다. 바꾼 내용은 어디에도 저장되지 않고 새로고침하면 사라집니다. 실제 사용은 Cloudflare에 배포한 주소에서 하세요.</span>';
   else if(ex)h+=`<span>지금 보이는 과정 ${ex}개는 기능을 보여 주기 위한 예시 일정입니다.</span><button class="btn sm" id="nEx">예시 과정 지우고 시작</button>`;
-  if(MODE.db&&MODE.oldApi)h+='<span class="warn">서버 파일(src/core.js)이 화면 파일보다 예전 버전입니다. 이대로 저장하면 회의실 구분·회의실 예약·강사 순서가 사라지므로 저장을 막아 두었습니다. 최신 <b>src/core.js</b>와 <b>src/worker.js</b>로 다시 배포하세요.</span>';
+  if(MODE.db&&MODE.oldApi)h+='<span class="warn">서버 파일(src/core.js)이 화면 파일보다 예전 버전입니다. 이대로 저장하면 확정·미확정, 회의실 구분·예약, 강사 순서 같은 최신 정보가 사라지므로 저장을 막아 두었습니다. 최신 <b>src/core.js</b>와 <b>src/worker.js</b>로 다시 배포하세요.</span>';
   if(MODE.db&&MODE.offline)h+=`<span class="warn">DB에 연결되지 않아 읽기 전용입니다.${MODE.pending?` 아직 저장하지 못한 변경 ${opsCount(MODE.pending.ops)}건은 연결되면 자동으로 저장됩니다. 그 전에 창을 닫으면 사라집니다.`:' 연결되면 다시 바꿀 수 있습니다.'}</span><button class="btn sm" id="nRetry">다시 연결</button>`;
   if(MODE.localLeft)h+=MODE.db?`<span>이 브라우저에 예전 버전이 저장해 둔 과정 ${MODE.localLeft}개가 있습니다. DB에는 없는 과정입니다.</span><button class="btn sm" id="nLocAdd">DB에 추가</button><button class="btn sm" id="nLocCopy">내용 복사</button><button class="btn sm dng" id="nLocDel">브라우저에서 지우기</button>`
     :`<span>이 브라우저에 예전 버전이 저장해 둔 과정 ${MODE.localLeft}개가 있습니다. DB로 옮기려면 백업 파일로 받은 뒤 Cloudflare 화면에서 ‘백업 불러오기 → 없는 과정만 추가’를 쓰세요.</span><button class="btn sm dlo" id="nLocSave">백업 파일 저장</button><button class="btn sm" id="nLocCopy">내용 복사</button><button class="btn sm dng" id="nLocDel">브라우저에서 지우기</button>`;
@@ -340,7 +342,7 @@ function renderDay(){
     const items=l.map(e=>{const{c,d,i,r}=e,pv=r.days[i-1],nx=r.days[i+1],mvd=MOVED.has(c.id),bits=[`${i+1}/${r.days.length}일째`,`${fh(d.h)}시간`];
       if(d.on&&!on)bits.push('비대면 수업일');if(d.ex)bits.push('휴일훈련');if(i===0)bits.push('개강');if(i===r.days.length-1)bits.push('종료');
       if(mvd&&pv&&pv.rm!==d.rm)bits.push(`${rname(pv.rm)}에서 옮겨 옴`);if(mvd&&nx&&nx.rm!==d.rm)bits.push(`${md(nx.n)}부터 ${rname(nx.rm)}`);
-      return`<button type="button" class="dk${stCls(c)}${d.on&&!on?' don':''}" data-c="${c.id}" style="--c:${c.color}"><span class="nm">${esc(c.name)}${c.cohort?' '+esc(c.cohort):''}</span><span class="dm">${esc(bits.join(' · '))}</span>${(()=>{const ds=toS(n),st=(c.staff||[]).filter(x=>x.d===ds);return st.length&&S.view.staff!==false?`<span class="dst">${['t','m'].map(k=>{const l=st.filter(x=>x.r===k);return l.length?`${ROLE[k]} ${l.map(x=>`${esc(iname(x.p))} ${fh(effH(x,d.h))}시간`).join(', ')}`:''}).filter(Boolean).join(' · ')}</span>`:''})()}<span class="dr">${dot(toS(r.start))} ~ ${dot(toS(r.end))}${c.trainees!=null?` · ${c.trainees}명`:''}</span></button>`}).join('');
+      return`<button type="button" class="dk${stCls(c)}${d.on&&!on?' don':''}" data-c="${c.id}" style="--c:${c.color}"><span class="nm">${esc(c.name)}${c.cohort?' '+esc(c.cohort):''}${c.tent?TNT:''}</span><span class="dm">${esc(bits.join(' · '))}</span>${(()=>{const ds=toS(n),st=(c.staff||[]).filter(x=>x.d===ds);return st.length&&S.view.staff!==false?`<span class="dst">${['t','m'].map(k=>{const l=st.filter(x=>x.r===k);return l.length?`${ROLE[k]} ${l.map(x=>`${esc(iname(x.p))} ${fh(effH(x,d.h))}시간`).join(', ')}`:''}).filter(Boolean).join(' · ')}</span>`:''})()}<span class="dr">${dot(toS(r.start))} ~ ${dot(toS(r.end))}${c.trainees!=null?` · ${c.trainees}명`:''}</span></button>`}).join('');
     const off=offs.length?`<p class="doff">휴강: ${offs.map(c=>esc(lab(c))).join(', ')}</p>`:'';
     const empty=!face.length&&!on?`<button type="button" class="de" data-r="${col.id}">${l.length?'비대면 수업일이라 비어 있음 · 눌러서 대면 배정':(we||hol?'쉬는 날':'비어 있음')+' · 눌러서 배정'}</button>`:'';
     return`<article class="dc${t?' tmp':''}${on?' onl':''}${face.length>1&&!t?' bad':''}"><header><b>${esc(col.name)}</b><small>${esc(meta)}</small>${face.length>1&&!t?'<span class="chip bad">중복</span>':''}${on?'':swHtml(col.id,col.name,false)}</header>${items}${off}${empty}</article>`;
@@ -363,7 +365,9 @@ $('#dayv').addEventListener('change',e=>{if(e.target.id==='dD'&&isDate(e.target.
   $('#dayv').addEventListener('pointerup',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;sw=null;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.6)goDay(dx<0?1:-1)});
   $('#dayv').addEventListener('pointercancel',()=>sw=null);}
 // 과정 상태에 따른 현황표 표시: 운영 중은 그대로, 예정은 조금 흐리게(cs-p), 종료는 다른 모양(cs-e)
-const stCls=c=>({'st-p':' cs-p','st-e':' cs-e'})[status(c)[1]]||'';
+// 미확정(c.tent): 현황표·타임라인에서 모양만 달라집니다 (점 무늬·점선). 배정·충돌·훈련비 등 기능은 확정과 같습니다
+const stCls=c=>(({'st-p':' cs-p','st-e':' cs-e'})[status(c)[1]]||'')+(c.tent?' tnt':'');
+const TNT='<i class="tg tgt">미확정</i>';
 // 한 과정의 그날 표시 정보 (이름 표시, 시간, 말풍선)
 function dayInfo(e,on,narrow){
   const c=e.c,d=e.d,last=e.r.days.length-1,st=e.i===0,en=e.i===last,chg=d.h!==+c.daily,dOn=d.on&&!on;
@@ -372,7 +376,7 @@ function dayInfo(e,on,narrow){
   const coh=!c.cohort?'':' '+esc(c.cohort);
   let nm=esc(c.short||c.name);if(!narrow){if(st)nm='▶ '+nm+coh;else if(mIn)nm='↪ '+nm+coh;else if(en)nm+=' 종료'}
   const bd=S.view.cum?`${fh(d.cum)}/${fh(c.total)}`:fh(d.h);
-  let tip=`${c.name}${c.cohort?' '+c.cohort:''}${d.on?' · 비대면':' · 대면'}\n${e.i+1}일차 / ${last+1}일 · ${fh(d.h)}시간 (누적 ${fh(d.cum)}/${fh(c.total)})\n${dot(toS(e.r.start))} ~ ${dot(toS(e.r.end))} (${stay(e.r)})\n상태: ${status(c)[0]}${d.ex?'\n휴일훈련 (주말·공휴일 수업)':''}`;
+  let tip=`${c.name}${c.cohort?' '+c.cohort:''}${d.on?' · 비대면':' · 대면'}\n${e.i+1}일차 / ${last+1}일 · ${fh(d.h)}시간 (누적 ${fh(d.cum)}/${fh(c.total)})\n${dot(toS(e.r.start))} ~ ${dot(toS(e.r.end))} (${stay(e.r)})\n상태: ${status(c)[0]}${c.tent?' · 미확정 일정':''}${d.ex?'\n휴일훈련 (주말·공휴일 수업)':''}`;
   let sn='';
   {const ds=toS(d.n),st=(c.staff||[]).filter(x=>x.d===ds);if(st.length){tip+='\n'+['t','m'].map(k=>{const l=st.filter(x=>x.r===k);return l.length?`${ROLE[k]}: ${l.map(x=>`${iname(x.p)} ${fh(effH(x,d.h))}시간`).join(', ')}`:''}).filter(Boolean).join('\n');sn=staffTag(st)}}
   if(mvd)tip+=`\n강의장 변경: ${moveText(c,e.r)}${mIn?`\n${rname(pv.rm)}에서 옮겨 온 첫날`:''}${mOut?`\n다음 훈련일(${md(nx.n)})부터 ${rname(nx.rm)}`:''}\n마우스를 올리면 이어지는 강의장을 화살표로 보여 줍니다`;
@@ -400,7 +404,7 @@ function cell(r,n,t0,o0){
       return`<td class="${base} k2" data-c="${es[0].c.id}"><div class="ci2">${subs}${more?`<span class="more" title="${esc(es.slice(3).map(y=>lab(y.c)).join(', '))}">+${more}</span>`:''}</div></td>`;
     }
     const e=l[0],x=dayInfo(e,on,false),c=x.c,d=x.d;
-    const tags=(x.mOut?`<i class="tg tgm">→${esc(rname(x.nx.rm))}</i>`:'')+(x.dOn?'<i class="tg tgo">비대면</i>':'')+(d.ex?'<i class="tg">휴일훈련</i>':'');
+    const tags=(x.st&&c.tent?TNT:'')+(x.mOut?`<i class="tg tgm">→${esc(rname(x.nx.rm))}</i>`:'')+(x.dOn?'<i class="tg tgo">비대면</i>':'')+(d.ex?'<i class="tg">휴일훈련</i>':'');
     return`<td class="${base} k${stCls(c)}${x.dOn?' onl':''}${x.st?' st':''}${x.en?' en':''}${x.mIn?' mvin':''}${x.mOut?' mvout':''}" style="--c:${c.color}" data-c="${c.id}" title="${esc(x.tip)}"><div class="ci"><span class="nm">${x.nm}</span>${tags}${x.sn}<span class="hb${x.chg?' chg':''}">${x.bd}</span></div></td>`;
   }
   const o=OFF.get(r.id)?.get(n);
@@ -744,15 +748,45 @@ function renderPrograms(){
   const all=programRows(),rows=all.filter(x=>!x.hidden),hrows=all.filter(x=>x.hidden);
   const th=(k,t,cl='')=>{const on=ps.k===k;return `<th${cl?` class="${cl}"`:''}${on?` aria-sort="${ps.d>0?'ascending':'descending'}"`:''}><button type="button" class="sh ${on?(ps.d>0?'up':'dn'):''}" data-pk="${k}">${t}<span class="ar" aria-hidden="true"></span></button></th>`};
   $('#pth').innerHTML=`<tr><th aria-label="순서"></th>${th('biz','사업명')}${th('name','과정명')}${th('total','훈련시간','num')}${th('price','단가','num')}${th('runs','배정','num')}<th></th></tr>`;
-  const ptr=x=>{const n=runsOf(x.id).length;return `<tr data-p="${x.id}"${x.hidden?' class="hid"':''}><td class="hd">${x.hidden?'':`<button type="button" class="hdl" aria-label="순서 옮기기: ${esc(x.name)} (위·아래 화살표 키)" title="끌어서 순서 바꾸기"><i></i></button>`}</td><td><span class="biz">${esc(x.biz)}</span></td><td><div><b>${esc(x.name)}</b>${x.ex?'<span class="exm">예시</span>':''}<small>현황표용 ${esc(x.short||x.name)}</small></div></td><td class="num">${fh(x.total)}</td><td class="num">${won(x.price)}${x.price!=null&&!PRICES.includes(x.price)?'<small>직접 입력</small>':''}</td><td class="num">${n?n+'개':'—'}</td><td class="act"><button class="btn sm" data-padd>배정 추가</button><button class="btn sm" data-ped>수정</button>${hideBtn(x,x.name)}<button class="btn sm dng" data-pdel>삭제</button></td></tr>`};
+  const ptr=x=>{const n=runsOf(x.id).length;return `<tr data-p="${x.id}"${x.hidden?' class="hid"':''}><td class="hd">${x.hidden?'':`<button type="button" class="hdl" aria-label="순서 옮기기: ${esc(x.name)} (위·아래 화살표 키)" title="끌어서 순서 바꾸기"><i></i></button>`}</td><td><span class="biz">${esc(x.biz)}</span></td><td><div><b>${esc(x.name)}</b>${x.ex?'<span class="exm">예시</span>':''}<small>현황표용 ${esc(x.short||x.name)}</small>${kjText(x)?`<small class="kjl" title="KDT 훈련직종: 구분 · 산업분야 · 국기직종">${esc(kjText(x))}</small>`:''}</div></td><td class="num">${fh(x.total)}</td><td class="num">${won(x.price)}${x.price!=null&&!PRICES.includes(x.price)?'<small>직접 입력</small>':''}</td><td class="num">${n?n+'개':'—'}</td><td class="act"><button class="btn sm" data-padd>배정 추가</button><button class="btn sm" data-ped>수정</button>${hideBtn(x,x.name)}<button class="btn sm dng" data-pdel>삭제</button></td></tr>`};
   $('#ptb').innerHTML=(rows.length?rows.map(ptr).join(''):`<tr><td colspan="7" class="emp">${S.programs.length?'조건에 맞는 과정 정보가 없습니다.':'등록된 과정 정보가 없습니다. ‘과정 정보 추가’로 시작하세요.'}</td></tr>`)+hidRow(hrows.length,'p','과정 정보',7)+(SHOWH.p?hrows.map(ptr).join(''):'');
   $('#pMan').setAttribute('aria-pressed',String(ps.k==='manual'));
   $('#pcount').textContent=`${rows.length}개 / 전체 ${S.programs.length}개${hrows.length?` · 숨김 ${hrows.length}개`:''} · ${psortLabel()}`;
 }
 let PE=null,PDONE=null;
+// KDT 훈련직종: 2026년도 K-디지털 트레이닝 심사평가 계획 공고 붙임4
+// 'K-디지털 트레이닝 훈련직종(전략산업 분야) 연계표' — 구분 3 · 전략산업 분야(신기술 분야) 21 · 舊 국가기간전략산업직종 33
+const KJOB=[
+  ['디지털',[['인공지능',['AI활용 소프트웨어 개발 및 응용']],['클라우드',['클라우드 운영관리','정보시스템구축(개발,운영)']],['사물인터넷',['사물인터넷(홈·산업IOT)','스마트의류','스마트팜 구축']],
+    ['메타버스',['VR/AR콘텐츠 개발','증강현실']],['5G·6G',['사물인터넷(홈·산업IOT)','네트워크 운영관리']],['일반 S/W',['스마트웹&콘텐츠 개발','디지털컨버전스']],
+    ['블록체인',['핀테크','정보시스템구축(개발,운영)']],['빅데이터',['빅데이터 분석 및 UI전문가','빅데이터 전문가']],['사이버보안',['정보시스템구축(개발,운영)','클라우드 운영관리']]]],
+  ['첨단제조',[['이차전지',['이차전지 생산 및 품질관리']],['디스플레이',['LED응용','디스플레이 생산 및 품질관리']],['3D프린팅',['3D프린터 운용']],['첨단소재',['신소재 개발 및 제조','친환경·고기능 도료 코팅']],
+    ['반도체',['반도체 장비 설비']],['나노',['신소재 개발 및 제조']],['로봇',['로봇시스템 인터그레이터','산업응용로봇제어','스마트팩토리 설계·운영']],['드론',['드론제어']]]],
+  ['미래유망',[['바이오헬스',['바이오 의약품 생산 및 품질관리','전자응용기기(개발,생산)']],['에코업',['녹색순환자원관리','제품SW구축(에너지관리)','기후변화대응관리','환경보건관리','스마트물관리','토양·지하수관리']],
+    ['신재생 에너지',['녹색순환자원관리','제품SW구축(에너지관리)']],['수소',['녹색순환자원관리','제품SW구축(에너지관리)']]]],
+];
+// 산업분야 번호(1~21)는 공고 표의 순서 그대로
+const KFIELDS=(()=>{let i=0;return KJOB.flatMap(([g,fs])=>fs.map(([f,js])=>({g,f,js,no:++i})))})();
+const kField=f=>KFIELDS.find(x=>x.f===f);
+const kjOk=(g,f,j)=>{const x=kField(f);return!!x&&x.g===g&&x.js.includes(j)};
+// 과정 정보 창의 세 칸(구분 → 산업분야 → 국기직종)을 서로 맞춰 채웁니다
+function fillKjob(g,f,j){
+  const G=$('#p-kg'),F=$('#p-kf'),J=$('#p-kj');if(!G)return;
+  const xf=kField(f);if(xf)g=xf.g;
+  G.innerHTML='<option value="">선택</option>'+KJOB.map(([k])=>`<option value="${esc(k)}">${esc(k)}</option>`).join('')+(g&&!KJOB.some(([k])=>k===g)?`<option value="${esc(g)}">${esc(g)} (연계표에 없음)</option>`:'');G.value=g||'';
+  const fs=KFIELDS.filter(x=>!g||x.g===g),grp=!g;
+  F.innerHTML='<option value="">선택</option>'+(grp?KJOB.map(([k])=>`<optgroup label="${esc(k)}">${fs.filter(x=>x.g===k).map(x=>`<option value="${esc(x.f)}">${x.no}. ${esc(x.f)}</option>`).join('')}</optgroup>`).join(''):fs.map(x=>`<option value="${esc(x.f)}">${x.no}. ${esc(x.f)}</option>`).join(''))+(f&&!xf?`<option value="${esc(f)}">${esc(f)} (연계표에 없음)</option>`:'');
+  F.value=xf&&(!g||xf.g===g)||(!xf&&f)?f:'';
+  const js=kField(F.value)?.js||[];if(js.length===1&&!j)j=js[0];
+  J.innerHTML='<option value="">'+(F.value?'선택':'산업분야를 먼저 고르세요')+'</option>'+js.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('')+(j&&F.value&&!js.includes(j)?`<option value="${esc(j)}">${esc(j)} (연계표에 없음)</option>`:'');
+  J.value=F.value&&j?j:'';J.disabled=!F.value;
+}
+const paintKjobBox=()=>{const w=$('#p-kjw');if(w)w.hidden=$('#p-biz').value!=='KDT'};
+// 배정 창·목록에 보이는 직종 글
+const kjText=x=>x&&x.biz==='KDT'&&x.kj?`${x.kg} · ${x.kf} · ${x.kj}`:'';
 function openProgram(id,done){
   const x=id?S.programs.find(y=>y.id===id):null;if(id&&!x)return;
-  PE=x?{...x}:{id:rid('P'),code:nextCode(S.programs),biz:'KDT',name:'',short:'',total:0,price:null,ex:false};PDONE=done||null;
+  PE=x?{...x}:{id:rid('P'),code:nextCode(S.programs),biz:'KDT',name:'',short:'',total:0,price:null,ex:false,kg:'',kf:'',kj:''};PDONE=done||null;
   const n=x?runsOf(x.id).length:0,d=$('#pdlg');
   d.innerHTML=`<form id="pf" novalidate>
   <div class="eh"><h2>${x?'과정 정보 수정':'과정 정보 추가'}</h2><button type="button" class="btn ic" data-pclose aria-label="닫기">&#10005;</button></div>
@@ -760,6 +794,11 @@ function openProgram(id,done){
     ${x?`<p class="pinfo">이 과정으로 배정된 일정 <b>${n}</b>개</p>`:''}
     <div class="r2"><label class="f">사업명<select id="p-biz">${[...new Set([...BIZ,PE.biz])].map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join('')}</select></label>
     <div class="f"><label for="p-price">단가</label><select id="p-price"><option value="">미정</option>${PRICES.map(v=>`<option value="${v}">${won(v)}</option>`).join('')}<option value="custom">기타 (직접 입력)</option></select><span class="u" id="p-pc-w" hidden><input id="p-pc" type="number" min="0" step="1" inputmode="numeric" placeholder="단가" aria-label="직접 입력한 단가"><i>원</i></span></div></div>
+    <fieldset class="kjf" id="p-kjw" hidden><legend>KDT 훈련직종 <small>공고 붙임4 연계표</small></legend>
+      <div class="r2"><label class="f">구분<select id="p-kg"></select></label><label class="f">산업분야<select id="p-kf"></select></label></div>
+      <label class="f">국기직종<select id="p-kj"></select></label>
+      <p class="hint">2026년도 K-디지털 트레이닝 심사평가 계획 공고의 ‘훈련직종(전략산업 분야) 연계표’ 기준입니다. 산업분야를 고르면 구분이 맞춰지고, 국기직종이 하나뿐이면 저절로 골라집니다.</p>
+    </fieldset>
     <label class="f">과정명<input id="p-name" autocomplete="off"></label>
     <div class="r2"><label class="f"><span>현황표용 <small>현황표에 보이는 짧은 이름</small></span><input id="p-short" placeholder="비우면 과정명" autocomplete="off"></label>
     <label class="f">훈련시간<span class="u"><input id="p-total" type="number" min="0" step="0.5" inputmode="decimal"><i>시간</i></span></label></div>
@@ -768,6 +807,7 @@ function openProgram(id,done){
   <div class="ef">${x?'<button type="button" class="btn dng" id="p-del">삭제</button>':''}<span class="sp"></span><span class="err" id="p-err"></span><button type="button" class="btn" data-pclose>취소</button><button type="submit" class="btn pri">저장</button></div>
   </form>`;
   $('#p-biz').value=PE.biz;{const cu=PE.price!=null&&!PRICES.includes(PE.price);$('#p-price').value=PE.price==null?'':cu?'custom':String(PE.price);$('#p-pc-w').hidden=!cu;$('#p-pc').value=cu?PE.price:''}$('#p-name').value=PE.name;$('#p-short').value=PE.short;$('#p-total').value=PE.total||'';
+  fillKjob(PE.kg,PE.kf,PE.kj);paintKjobBox();
   if(!d.open)d.showModal();$('#p-name').focus();
 }
 function saveProgram(){
@@ -777,6 +817,11 @@ function saveProgram(){
   const v={biz:$('#p-biz').value||'기타',price:pv==='custom'?+pc:pv===''?null:+pv,name:$('#p-name').value.trim(),short:$('#p-short').value.trim(),total:parseFloat($('#p-total').value)||0};
   if(!v.name){$('#p-name').focus();return pErr('과정명을 입력하세요')}
   if(!(v.total>0)){$('#p-total').focus();return pErr('훈련시간을 입력하세요')}
+  // KDT 훈련직종: 셋 다 고르거나 모두 비웁니다 (KDT가 아니면 지웁니다)
+  if(v.biz==='KDT'){v.kg=$('#p-kg').value;v.kf=$('#p-kf').value;v.kj=$('#p-kj').value;
+    if((v.kg||v.kf)&&!v.kj){$(v.kf?'#p-kj':'#p-kf').focus();return pErr(v.kf?'국기직종을 고르세요':'산업분야와 국기직종을 고르세요')}
+    if(v.kj&&!kjOk(v.kg,v.kf,v.kj)&&!(v.kg===PE.kg&&v.kf===PE.kf&&v.kj===PE.kj)){$('#p-kj').focus();return pErr('구분·산업분야·국기직종이 연계표와 맞지 않습니다')}}
+  else{v.kg='';v.kf='';v.kj=''}
   const same=S.programs.find(y=>y.id!==PE.id&&y.biz===v.biz&&y.name.trim()===v.name);
   if(same){$('#p-name').focus();return pErr('같은 사업의 같은 과정명이 이미 있습니다')}
   if(!canEdit())return;
@@ -951,14 +996,15 @@ function openEditor(id,preset,copy){
   ED=null;SED=null;
   if(copy){E=copy;isNew=true}
   else if(id){const c=S.courses.find(x=>x.id===id);if(!c)return;E=JSON.parse(JSON.stringify(c));isNew=false}
-  else{E={id:uid(),pid:'',trainees:null,name:'',short:'',cohort:'',total:0,daily:8,color:nextColor(),room:preset?.room||'',start:preset?.start||'',offs:[],ovs:[],mvs:[],staff:[],memo:'',ex:false,mode:preset?.mode==='online'?'online':'face'};isNew=true}
+  else{E={id:uid(),pid:'',trainees:null,name:'',short:'',cohort:'',total:0,daily:8,color:nextColor(),room:preset?.room||'',start:preset?.start||'',offs:[],ovs:[],mvs:[],staff:[],memo:'',ex:false,tent:false,mode:preset?.mode==='online'?'online':'face'};isNew=true}
   const roomOpts=`<option value="">미배정</option><optgroup label="운영 강의장">${S.rooms.map(r=>`<option value="${r.id}">${esc(r.name)}${r.cap!==''?` (정원 ${r.cap}명)`:''}</option>`).join('')}</optgroup>${S.temps.length?`<optgroup label="임시 강의장">${S.temps.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</optgroup>`:''}`;
   const d=$('#dlg');
   d.innerHTML=`<form id="ef" novalidate>
-  <div class="eh"><h2>${isNew?'과정 배정':'배정 수정'}</h2><button type="button" class="btn ic" data-close aria-label="닫기">&#10005;</button></div>
+  <div class="eh"><h2>${isNew?'과정 배정':'배정 수정'}</h2><div class="seg tst" role="radiogroup" aria-label="일정 확정 여부" title="미확정 일정은 현황표·타임라인에서 점 무늬로 보입니다. 배정·충돌 확인·훈련비 계산은 확정과 같습니다"><label><input type="radio" name="f-tent" value="0"><span>확정</span></label><label class="tn"><input type="radio" name="f-tent" value="1"><span>미확정</span></label></div><button type="button" class="btn ic" data-close aria-label="닫기">&#10005;</button></div>
   <div class="eb"><div>
     <fieldset><legend>과정</legend>
       <div class="f"><label for="f-pid">과정명 <small>‘과정 정보’에 등록한 과정</small></label><div class="prow"><select id="f-pid"></select><button type="button" class="btn sm" id="f-padd">+ 과정 정보 추가</button></div></div>
+      <p class="pinfo pjob" id="f-pjob" hidden></p>
       <p class="pinfo" id="f-pinfo"></p>
       <div class="r2"><label class="f">회차<select id="f-cohort"><option value="">선택 안 함</option>${(E.cohort&&!COH.includes(E.cohort)?[E.cohort]:[]).concat(COH).map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('')}</select></label><label class="f">수강생<span class="u"><input id="f-tr" type="number" min="0" max="10000" step="1" inputmode="numeric" placeholder="훈련비 계산용"><i>명</i></span></label></div>
       <div class="r2"><label class="f">1일 훈련시간<span class="u"><input id="f-daily" type="number" min="0" max="24" step="0.5" inputmode="decimal"><i>시간</i></span></label></div>
@@ -1008,6 +1054,7 @@ function openEditor(id,preset,copy){
   fillPid();$('#f-cohort').value=E.cohort;$('#f-tr').value=E.trainees??'';$('#f-daily').value=E.daily||'';
   $('#f-room').value=E.room;$('#f-start').value=E.start;$('#f-memo').value=E.memo;
   $$('#dlg input[name=f-mode]').forEach(x=>{x.checked=x.value===E.mode});
+  $$('#dlg input[name=f-tent]').forEach(x=>{x.checked=x.value===(E.tent?'1':'0')});
   paintSw();paintMode();
   if(preset?.pid&&S.programs.some(x=>x.id===preset.pid)){$('#f-pid').value=preset.pid;applyProgram(preset.pid)}
   paintProgram();updateRes();
@@ -1022,6 +1069,7 @@ function fillPid(){
 }
 function paintProgram(){
   const x=S.programs.find(y=>y.id===E.pid);
+  const pj=$('#f-pjob');if(pj){pj.hidden=!(x&&x.biz==='KDT');pj.innerHTML=!x||x.biz!=='KDT'?'':x.kj?`<span>구분 <b>${esc(x.kg)}</b></span><span>산업분야 <b>${(n=>n?n+'. ':'')(kField(x.kf)?.no)}${esc(x.kf)}</b></span><span>국기직종 <b>${esc(x.kj)}</b></span>`:`<span class="muted">KDT 훈련직종(구분·산업분야·국기직종)을 아직 고르지 않았습니다</span><button type="button" class="lnk" id="f-pjed">과정 정보에서 고르기</button>`}
   $('#f-pinfo').innerHTML=x?`<span>사업 <b>${esc(x.biz)}</b></span><span>현황표 <b>${esc(x.short||x.name)}</b></span><span>훈련시간 <b>${fh(x.total)}</b>시간</span><span>단가 <b>${won(x.price)}</b></span>`
     :`<span>${S.programs.length?'과정을 고르면 훈련시간과 현황표용 이름을 불러옵니다.':'‘과정 정보 추가’로 과정을 먼저 등록하세요.'}</span>`;
   checkDup();
@@ -1052,7 +1100,7 @@ function paintVMode(){
   $('#v-to').setAttribute('aria-label',mv?'옮기는 마지막 날(선택)':'종료일(선택)');$('#v-memo').placeholder=mv?'사유 (예: 장비 교체)':'사유';
 }
 function paintSw(){$$('#dlg .swb').forEach(b=>b.classList.toggle('on',b.dataset.col===E.color));$('#f-col').value=E.color}
-function readE(){const px=S.programs.find(y=>y.id===$('#f-pid').value);if(px&&E.pid&&px.id!==E.pid)E.cut=0;E.pid=px?px.id:'';if(px){E.name=px.name;E.short=px.short;E.total=Math.max(0.5,Math.round((px.total-(+E.cut||0))*100)/100)}{const tv=$('#f-tr').value.trim();E.trainees=tv===''?null:+tv}E.cohort=$('#f-cohort').value;E.daily=parseFloat($('#f-daily').value)||0;E.mode=$('#dlg input[name=f-mode]:checked')?.value==='online'?'online':'face';E.room=E.mode==='online'?'':$('#f-room').value;E.start=$('#f-start').value;E.memo=$('#f-memo').value}
+function readE(){const px=S.programs.find(y=>y.id===$('#f-pid').value);if(px&&E.pid&&px.id!==E.pid)E.cut=0;E.pid=px?px.id:'';if(px){E.name=px.name;E.short=px.short;E.total=Math.max(0.5,Math.round((px.total-(+E.cut||0))*100)/100)}{const tv=$('#f-tr').value.trim();E.trainees=tv===''?null:+tv}E.cohort=$('#f-cohort').value;E.daily=parseFloat($('#f-daily').value)||0;E.mode=$('#dlg input[name=f-mode]:checked')?.value==='online'?'online':'face';E.room=E.mode==='online'?'':$('#f-room').value;E.start=$('#f-start').value;E.memo=$('#f-memo').value;E.tent=$('#dlg input[name=f-tent]:checked')?.value==='1'}
 const eErr=m=>{$('#e-err').textContent=m};
 const nextWork=n=>{for(let k=n+1;k<n+20;k++)if(isWork(k))return k;return n+1};
 function grp(list,same){const out=[];for(const o of list){const g=out.at(-1);if(g&&same(g.it[0],o)&&nextWork(toN(g.it.at(-1).d))===toN(o.d))g.it.push(o);else out.push({it:[o]})}return out}
@@ -1443,7 +1491,7 @@ async function api(path,opt={}){
   }finally{clearTimeout(t)}
 }
 // 서버(src/core.js)가 화면보다 예전 버전이면 새 항목(회의실 구분·예약·강사 순서)을 모르고 버리므로 저장을 막습니다
-const API_NEED=10;
+const API_NEED=12;
 function applyServer(st){MODE.rev=st.revision;MODE.api=+st.api||0;MODE.oldApi=MODE.api<API_NEED;S=norm({...st,v:4,view:S.view});save()}
 function setSync(st,err){MODE.status=st;MODE.err=err||'';if(st==='saved'){const d=new Date();MODE.at=pad(d.getHours())+':'+pad(d.getMinutes())}const b=$('#sync');if(!b)return;
   const t={preview:'예시 화면 · 저장 안 됨',saving:'DB에 저장 중…',saved:'DB 저장됨 · '+MODE.at,error:'저장 안 됨 · 다시 시도',offline:'연결 끊김 · 읽기 전용'}[st]||'';
@@ -1851,8 +1899,8 @@ function renderTimeline(){
     const bars=(segs||[]).map(g=>{nC.add(g.c.id);const c=g.c,x0=X(g.from),w=Math.max(4,X(g.to+1)-x0),st=status(c),rr=g.r,
         on=(z==='d'||z==='w')&&kind!=='on'?onRuns(g.days).map(u=>`<i class="ton" style="left:${X(u.s)-x0}px;width:${X(u.e+1)-X(u.s)}px"></i>`).join(''):'',
         pg=st[1]==='st-r'?Math.max(0,Math.min(1,(today-g.from+1)/(g.to-g.from+1))):0,
-        tip=`${c.name}${c.cohort?' '+c.cohort:''}\n${col.name} · ${dot(toS(g.from))} ~ ${dot(toS(g.to))} (${g.days.length}일)\n과정 전체: ${dot(toS(rr.start))} ~ ${dot(toS(rr.end))} (${stay(rr)})\n상태: ${st[0]}${g.x?'\n다른 대면 과정과 겹치는 날이 있습니다':''}${MOVED.has(c.id)?'\n강의장 변경: '+moveText(c,rr)+'\n마우스를 올리면 옮겨 가는 강의장을 화살표로 보여 줍니다':''}\n클릭: 배정 수정 · 끌기: 옮기기 · 오른쪽 버튼: 도구`;
-        return`<div class="tbar${w<30?' nar':''}${stCls(c)}${g.x?' x':''}${kind==='on'||g.days.every(d=>d.on)?' onl':''}${CLIP===c.id?' clip':''}" data-c="${c.id}" data-f="${g.from}" data-t="${g.to}" style="left:${x0}px;width:${w}px;top:${y0+g.lane*TLB}px;--c:${c.color}" title="${esc(tip)}">${pg?`<i class="tpg" style="width:${(pg*100).toFixed(1)}%"></i>`:''}${on}<span>${esc(lab(c))}${w>170?` <small>${md(g.from)}~${md(g.to)}</small>`:''}</span></div>`}).join('');
+        tip=`${c.name}${c.cohort?' '+c.cohort:''}\n${col.name} · ${dot(toS(g.from))} ~ ${dot(toS(g.to))} (${g.days.length}일)\n과정 전체: ${dot(toS(rr.start))} ~ ${dot(toS(rr.end))} (${stay(rr)})\n상태: ${st[0]}${c.tent?' · 미확정 일정':''}${g.x?'\n다른 대면 과정과 겹치는 날이 있습니다':''}${MOVED.has(c.id)?'\n강의장 변경: '+moveText(c,rr)+'\n마우스를 올리면 옮겨 가는 강의장을 화살표로 보여 줍니다':''}\n클릭: 배정 수정 · 끌기: 옮기기 · 오른쪽 버튼: 도구`;
+        return`<div class="tbar${w<30?' nar':''}${stCls(c)}${g.x?' x':''}${kind==='on'||g.days.every(d=>d.on)?' onl':''}${CLIP===c.id?' clip':''}" data-c="${c.id}" data-f="${g.from}" data-t="${g.to}" style="left:${x0}px;width:${w}px;top:${y0+g.lane*TLB}px;--c:${c.color}" title="${esc(tip)}">${pg?`<i class="tpg" style="width:${(pg*100).toFixed(1)}%"></i>`:''}${on}<span>${c.tent&&w>110?TNT:''}${esc(lab(c))}${w>170?` <small>${md(g.from)}~${md(g.to)}</small>`:''}</span></div>`}).join('');
     body+=`<div class="tlr${cls}" data-r="${col.id}" data-k="${kind}" style="height:${h}px">${lbl}<div class="tlrt" style="width:${W}px">${bars}</div></div>`;
   }
   const hid=S.courses.filter(c=>c.hidden).length;
@@ -2532,7 +2580,9 @@ async function pasteAt(src,colId,n){
   else if(v==='online'){c2.ovs=op.ovs;add(null,` · 겹치는 ${op.ns.length}일 비대면으로 변경`)}
   else if(v==='push')add(()=>pushApply(pl),` · ${pl.moves.length}개 과정 뒤로 밀기`);
 }
-const ICO={copy:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+const ICO={ok:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></svg>',
+  tent:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="2.2 3"><circle cx="12" cy="12" r="9"/></svg>',
+  copy:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
   paste:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11h6M9 15h4"/></svg>',
   edit:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
   add:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
@@ -2542,6 +2592,8 @@ const ICO={copy:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="tr
   show:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'};
 // 이 칸(강의장·날짜)에 걸쳐 있는 감춘 과정들: 툴박스의 ‘감추기 끄기’ 대상
 const hidAt=(col,n)=>S.courses.filter(x=>x.hidden&&SCH.get(x.id)?.days.some(d=>d.n===n&&(isOn(col.id)?x.mode==='online':x.mode!=='online'&&d.rm===col.id)));
+// 확정 ↔ 미확정: 모양만 바뀌고 일정·강의장·훈련비 등은 그대로입니다 (되돌리기 가능)
+function setTent(c,v){commit(()=>{const t=S.courses.find(x=>x.id===c.id);if(t)t.tent=!!v},`${lab(c)} · ${v?'미확정으로 바꿨습니다. 현황표·타임라인에서 점 무늬로 보입니다':'확정으로 바꿨습니다'}`)}
 function hideCourse(c){commit(()=>{const t=S.courses.find(x=>x.id===c.id);if(t)t.hidden=true},`${lab(c)} · 숨겼습니다. 정보는 그대로 두고 현황표·타임라인에서 빠집니다 · 같은 자리 오른쪽 버튼 ‘숨김 해제’나 과정 관리 목록 끝 ‘펼치기’에서 다시 보이게 할 수 있습니다`)}
 // 툴박스: 마우스 커서 위치가 툴박스의 왼쪽 위가 되게 엽니다 (화면 끝에 걸리면 보이는 만큼만 안쪽으로 당깁니다)
 function showCtx(x,y,head,items){
@@ -2577,6 +2629,7 @@ function showToolbox(col,n,c,x,y){
     c?{ic:'edit',t:'배정 수정',f:()=>openEditor(c.id)}:{ic:'add',t:og.length?'여기에 대면 과정 배정':'여기에 새 과정 배정',s:og.length?'이날 비대면 수업이라 강의장이 비어 있습니다':'',f:()=>openEditor(null,isOn(col.id)?{mode:'online',start:toS(n)}:{room:col.id,start:toS(n)})}
   ];
   // 빗금 칸(그날 비대면 수업): 그 과정을 고치거나 복사할 수도 있습니다
+  if(c)items.push(c.tent?{ic:'ok',t:'확정으로 바꾸기',s:'점 무늬를 없애고 확정 일정으로 보입니다',f:()=>setTent(c,false)}:{ic:'tent',t:'미확정으로 바꾸기',s:'아직 확정되지 않은 일정으로 점 무늬로 보입니다',f:()=>setTent(c,true)});
   for(const g of og.slice(0,2))items.push({ic:'edit',t:`배정 수정 · ${esc(lab(g))}`,s:'비대면 수업일인 과정',f:()=>openEditor(g.id)});
   if(src)items.push({ic:'x',t:'복사 취소',s:`복사한 과정: ${esc(lab(src))}`,f:()=>{CLIP=null;markClip();paintTlClip();toast('복사를 취소했습니다')}});
   // 숨김(이 칸의 과정) · 숨김 해제(이 자리에 걸쳐 있던 숨긴 과정)
@@ -2621,7 +2674,7 @@ const pdlg=$('#pdlg');
 pdlg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-pclose')){PDONE=null;return pdlg.close()}if(b.id==='p-del')delProgram(PE.id).then(ok=>{if(ok){PDONE=null;pdlg.close()}})});
 pdlg.addEventListener('submit',e=>{e.preventDefault();saveProgram()});
 pdlg.addEventListener('input',()=>{const el=$('#p-err');if(el)el.textContent=''});
-pdlg.addEventListener('change',e=>{if(e.target.id==='p-price'){const cu=e.target.value==='custom';$('#p-pc-w').hidden=!cu;if(cu)$('#p-pc').focus()}});
+pdlg.addEventListener('change',e=>{const t=e.target.id;if(t==='p-biz')paintKjobBox();if(t==='p-kg'){const v=e.target.value,keep=!!v&&kField($('#p-kf').value)?.g===v;fillKjob(v,keep?$('#p-kf').value:'',keep?$('#p-kj').value:'')}if(t==='p-kf')fillKjob($('#p-kg').value,e.target.value,'');if(e.target.id==='p-price'){const cu=e.target.value==='custom';$('#p-pc-w').hidden=!cu;if(cu)$('#p-pc').focus()}});
 $('#cth').onclick=e=>{const b=e.target.closest('[data-sk]');if(!b)return;const k=b.dataset.sk,cs=S.view.csort;setSort(k,cs.k===k?-cs.d:1)};
 $('#cMan').onclick=()=>{if(S.view.csort.k==='manual')return toast('지금 직접 정한 순서로 보고 있습니다. 왼쪽 손잡이를 끌어 바꾸세요.');setSort('manual')};
 $('#csel').onchange=e=>{const[k,d]=e.target.value.split(':');setSort(k,+d||1)};
@@ -2715,6 +2768,7 @@ dlg.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.hasAttribute('data-close'))return dlg.close();
   if(b.id==='f-padd')return openProgram(null,pid=>{fillPid();$('#f-pid').value=pid;applyProgram(pid);readE();updateRes()});
+  if(b.id==='f-pjed'&&E?.pid)return openProgram(E.pid,()=>{fillPid();$('#f-pid').value=E.pid;paintProgram()});
   if(b.dataset.col){E.color=b.dataset.col;return paintSw()}
   if(b.id==='o-add')return runAdd('o');
   if(b.id==='v-add')return runAdd('v');
